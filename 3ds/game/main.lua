@@ -18,30 +18,28 @@ local BOTTOM_X, BOTTOM_Y = 40, 240   -- where the bottom screen sits in the PC w
 
 -- text only the 3DS port has (the browser game has no buttons to explain)
 local L3 = {
-  en = { keys1 = "</> topping   L/R group   Up dough   Down sauce",
-         keys2 = "A cut   X turn   B undo   Y clear   SELECT next screen   START quit",
-         mkeys1 = "Up/Down pizza   </> price   A edit   X rename   Y remove",
-         nav = "L/R or SELECT other screens   START quit", rename = "RENAME",
-         dkeys = "A open the doors", drun = "</> speed   B pause   A skip to closing", rkeys = "A continue",
-         ckeys = "Up/Down pizza   A enter it", skeys = "Up/Down choose   A buy / choose   touch: hire, let go, bank",
+  en = { keys1 = "✚ choose   A whole/chopped   X turn   B undo   Y clear",
+         kweek = "Topping of the week!", klow = "Least wanted this week", kcombo = "Combo", kcost = "Cost", ksugg = "Suggested price", kappeal = "Appeal",
+         mkeys1 = "✚ pizza and price   A edit   X rename   Y remove", renamel = "Rename",
+         quit = "Save and quit", startopt = "START options", rent = "Rent", sale = "Sale", on = "On", off = "Off", back = "Back", okeys = "✚ choose   A change   B back",
+         dkeys = "A open the doors", drun = "✚ speed   B pause   A skip to closing", rkeys = "A continue",
+         ckeys = "✚ pizza   A enter it", skeys = "✚ choose   A buy or choose   touch: hire, bank", stcols = { "Name", "Speed · skill", "Wage" },
          hkeys = "Y sales history", hback = "Y back to the day",
-         citykeys = "D-pad or map: move   A rent, buy, go   Y close, sell   X zoom",
-         mkeys = "A music on/off   </> volume   X next song",
-         edkeys = "L/R tab   Up/Down choose   A take / buy   B back", edplace = "Touch the room to place it (B: cancel)",
-         edpick = "X sell (+{x})   Y move   B done", edhint = "Touch a piece in the room to select it", ednofit = "It doesn't fit there.",
+         citykeys = "✚ move   A rent, buy, go   Y close, sell   X zoom",
+         edkeys = "L/R tab   ✚ choose   A take or buy   B back", edplace = "Drag it into the room (B: cancel)",
+         edpick = "Drag to move   X sell (+{x})   B done", edhint = "Touch a piece in the room, drag it to move it", ednofit = "It doesn't fit there.",
          edroom = "Decorate the room",
          },
-  pt = { keys1 = "</> ingrediente   L/R grupo   Cima massa   Baixo molho",
-         keys2 = "A picar   X rodar   B desfazer   Y limpar   SELECT ecrã seguinte   START sair",
-         mkeys1 = "Cima/Baixo pizza   </> preço   A editar   X nome   Y remover",
-         nav = "L/R ou SELECT outros ecrãs   START sair", rename = "MUDAR NOME",
-         dkeys = "A abrir portas", drun = "</> velocidade   B pausa   A saltar para o fecho", rkeys = "A continuar",
-         ckeys = "Cima/Baixo pizza   A inscrever", skeys = "Cima/Baixo escolher   A comprar / escolher   toque: contratar, dispensar, banco",
+  pt = { keys1 = "✚ escolher   A inteiro/picado   X rodar   B desfazer   Y limpar",
+         kweek = "Ingrediente da semana!", klow = "Pouco procurado esta semana", kcombo = "Combo", kcost = "Custo", ksugg = "Preço sugerido", kappeal = "Apelo",
+         mkeys1 = "✚ pizza e preço   A editar   X nome   Y remover", renamel = "Mudar nome",
+         quit = "Gravar e sair", startopt = "START opções", rent = "Arrenda", sale = "Venda", on = "Ligada", off = "Desligada", back = "Voltar", okeys = "✚ escolher   A mudar   B voltar",
+         dkeys = "A abrir portas", drun = "✚ velocidade   B pausa   A saltar para o fecho", rkeys = "A continuar",
+         ckeys = "✚ pizza   A inscrever", skeys = "✚ escolher   A comprar ou escolher   toque: contratar, banco", stcols = { "Nome", "Rapid. · arte", "Salário" },
          hkeys = "Y histórico de vendas", hback = "Y voltar ao dia",
-         citykeys = "Cruz ou mapa: mover   A arrendar, comprar, ir   Y fechar, vender   X zoom",
-         mkeys = "A música sim/não   </> volume   X música seguinte",
-         edkeys = "L/R separador   Cima/Baixo escolher   A pegar / comprar   B voltar", edplace = "Toca na sala para pôr (B: cancelar)",
-         edpick = "X vender (+{x})   Y mudar de sítio   B pronto", edhint = "Toca numa peça da sala para a escolher", ednofit = "Não cabe aí.",
+         citykeys = "✚ mover   A arrendar, comprar, ir   Y fechar, vender   X zoom",
+         edkeys = "L/R separador   ✚ escolher   A pegar ou comprar   B voltar", edplace = "Arrasta-o para a sala (B: cancelar)",
+         edpick = "Arrasta para mudar   X vender (+{x})   B pronto", edhint = "Toca numa peça da sala e arrasta-a para a mudar", ednofit = "Não cabe aí.",
          edroom = "Decorar a sala",
          },
 }
@@ -59,8 +57,12 @@ local ED = nil                   -- the room editor, when open (Shop › Decorat
 local openEditor
 local histOn = false             -- the Day's top screen shows the sales history instead of the LCD (Y)
 local cleared = nil          -- the pizza the bin just cleared: undo on an empty bench brings it back
-local dirty, saveTimer = false, 0
+local dirty, saveTimer, saveFailed = false, 0, false   -- saveFailed: the last write failed (retried every 10 s)
 local toasts = {}
+local function toast(s)   -- a new message cuts the one on screen short, so a "press again" never waits in a queue
+  if toasts[1] and toasts[1].time > .6 then toasts[1].time = .6 end
+  toasts[#toasts + 1] = { s = s, time = 3 }
+end
 local an                     -- analysis of the pizza on the bench (recomputed on every change)
 
 -- save.txt: one "key=value" a line; each menu pizza is a "pizza=" line of tab-separated fields
@@ -144,8 +146,13 @@ local function save()
   for _, p in ipairs(S.menu) do
     lines[#lines + 1] = "pizza=" .. table.concat({ p.id, string.format("%.2f", p.price), p.dough, p.sauce, p.name, P.packPieces(p.pieces) }, "\t")
   end
-  love.filesystem.write("save.txt", table.concat(lines, "\n") .. "\n")
-  dirty = false
+  local ok = love.filesystem.write("save.txt", table.concat(lines, "\n") .. "\n")
+  if not ok and not saveFailed then
+    toast(P.lang() == "pt" and "Falha ao gravar no cartão SD." or "Could not save to the SD card.")
+  end
+  saveFailed = not ok
+  dirty = not ok
+  return ok
 end
 local function load()
   local ok, txt = pcall(love.filesystem.read, "save.txt")
@@ -191,7 +198,7 @@ local function load()
   if v.name and v.name ~= "" then S.name = v.name end
   if v.editing and v.editing ~= "" then S.editing = v.editing end
   if v.tab then S.tab = v.tab end
-  MUS.init(v.music ~= "0", v.musvol)   -- music on unless turned off; the first tune a minute after the start
+  MUS.init(v.music ~= "0", v.musvol)   -- music on unless turned off
   S.msel = tonumber(v.msel) or 1
   S.nextId = tonumber(v.nextid) or 1
   if v.day then   -- saves from before the restaurant start a new game in load (S.day stays nil)
@@ -227,10 +234,6 @@ local function load()
   if v.pieces and v.pieces ~= "" then pcall(function() S.pieces = P.unpackPieces(v.pieces) end) end
 end
 
-local function toast(s)   -- a new message cuts the one on screen short, so a "press again" never waits in a queue
-  if toasts[1] and toasts[1].time > .6 then toasts[1].time = .6 end
-  toasts[#toasts + 1] = { s = s, time = 3 }
-end
 local function r2(v) return math.floor(v * 100 + .5) / 100 end
 
 -- the three pizzas a new game starts with (freshState() in index.html; spread() lays a topping out in a spiral)
@@ -351,17 +354,6 @@ local function clear()
   if #S.pieces == 0 then return end
   cleared = S.pieces; S.pieces = {}; changed()
 end
-local function pickTopping(step)
-  local list = catList[catOf(S.sel)]
-  local k = (idxIn(list, S.sel) - 1 + step) % #list + 1
-  if list[k] ~= S.sel then S.cut = "w" end   -- a new topping starts whole
-  S.sel = list[k]; dirty = true
-end
-local function pickCat(step)
-  local k = (idxIn(D.CATS, catOf(S.sel)) - 1 + step) % #D.CATS + 1
-  S.sel = catList[D.CATS[k]][1]; S.cut = "w"; dirty = true
-end
-local function cycle(order, cur, step) return order[(idxIn(order, cur) - 1 + step) % #order + 1] end
 -- the day and the supplier change every pizza's analysis (topping of the week, supplier's quality and prices)
 local function syncWorld()
   P.world.day, P.world.supplier = S.day, S.supplier
@@ -482,24 +474,16 @@ local function sprFit(key, x, y, box)
   local f = A.frames[key]; if not f then return end
   spr(key, x, y, nil, math.min(1, box / math.max(f[4], f[5])))
 end
---[[ On the 3DS each new font copies the whole system font (about 3 MB), and four of them crashed the console
-     while loading. There the game uses only the default font, scaled to each size. On a PC each size is
-     its own font (PM3DS_ONEFONT=1 tries the console way). ]]
-local ONE_FONT = CONSOLE or (os.getenv and os.getenv("PM3DS_ONEFONT") ~= nil)
-local function mkFont(size)
-  if ONE_FONT then
-    local f = love.graphics.getFont()
-    pcall(f.setFilter, f, "linear", "linear")   -- scaled down with "nearest", thin letters (i, l) lost whole columns
-    return { f = f, s = size * 1.2 / f:getHeight() }   -- getHeight is the line, about 1.2 times the size
-  end
-  return { f = love.graphics.newFont(size), s = 1 }
+-- the letters: a bitmap font at fixed pixel sizes (bfont.lua); fonts[k] keeps the old shape ({f, s}) for getWrap
+local BF = require("bfont")
+local function mkFont(name)
+  return { s = 1, f = { getWrap = function(_, s, w) return 0, BF.wrap(name, s, w) end, getHeight = function() return BF.line(name) end } }
 end
-local function fw(font, s) local F = fonts[font]; return F.f:getWidth(s) * F.s end   -- width in pixels
-local function fprint(font, s, x, y) local F = fonts[font]; love.graphics.setFont(F.f); love.graphics.print(s, x, y, 0, F.s, F.s) end
+local function fw(font, s) return BF.width(font, s) end   -- width in pixels
+local function fprint(font, s, x, y) BF.print(font, s, x, y) end
 local function text(s, x, y, font, c, align, w)
-  local F = fonts[font]
-  love.graphics.setFont(F.f); col(c)
-  if align then love.graphics.printf(s, x, y, w / F.s, align, 0, F.s, F.s) else love.graphics.print(s, x, y, 0, F.s, F.s) end
+  col(c)
+  if align then BF.printf(font, s, x, y, w, align) else BF.print(font, s, x, y) end
 end
 local function fitText(s, font, w)   -- cut a line that does not fit, with an ellipsis
   if fw(font, s) <= w then return s end
@@ -518,11 +502,12 @@ local C = {
 
 -- ---------------------------------------------------------------- bottom screen: the bench
 local PR = A.pizza / 2
-local BW, OY, PX, PY = 320, 22, 12, 37
+local BW, OY, PX, PY = 320, 22, 6, 34
 local PCX, PCY = PX + PR, PY + PR
-local BOWLS = { { g = 0, x = 227, y = 26 }, { g = 1, x = 227, y = 94 } }
-local BOWL_W, BOWL_H = 58, 40
-local LANG_BTN = { x = 272, y = 224, w = 44, h = 14 }
+--[[ the Kitchen's picker, right of the pizza: the groups as tabs in two rows (the topping groups, then dough and
+     sauce), and the open group's toppings (or doughs, or sauces) as icons below. S.ktab: the open group;
+     S.kfocus: "grid" or "tabs", where the D-pad is. ]]
+local KP = { x = 186, ty = 22, tw = 26, gy = 68, cell = 26, cols = 5, cutY = 221, cutMid = 60 }
 
 -- big pieces (a lobster, cheese slices) never poke out past the crust: a circular stencil where it works
 local function clipCircle(cx, cy, r)
@@ -546,18 +531,14 @@ local function benchLabel(s, x, y, c, hl)
 end
 -- a gold plate button (like the topping's name plate); returns its right edge
 local function plateBtn(label, x, y, fn, w, h, danger)
-  h = h or 14
-  w = w or math.ceil(fw("tiny", label)) + 10
+  h = h or 17
+  w = w or math.ceil(fw("tiny", label)) + 12
   col(hex("#4a260f")); love.graphics.rectangle("fill", x, y, w, h)
   col(danger and hex("#e0603c") or C.gold); love.graphics.rectangle("fill", x + 1, y + 1, w - 2, h - 2)
   col(danger and hex("#f59a7c") or hex("#fbe39a")); love.graphics.rectangle("fill", x + 1, y + 1, w - 2, 1)
-  benchLabel(label, x + w / 2, y + math.floor((h - 10) / 2), hex("#3a2706"), danger and hex("#f59a7c", .8) or hex("#fbe39a", .8))
+  benchLabel(label, x + w / 2, y + math.floor((h - 15) / 2) + 1, hex("#3a2706"), danger and hex("#f59a7c", .8) or hex("#fbe39a", .8))
   hit(x, y, w, h, fn)
   return x + w
-end
-local function langBtn()
-  local L = LANG_BTN
-  plateBtn(P.lang() == "pt" and "PT|en" or "EN|pt", L.x, L.y, function() setLang(P.lang() == "pt" and "en" or "pt") end, L.w, L.h)
 end
 local function nameStrip(name)   -- the pizza's name on the marble strip on top; tap it to rename
   local s = renaming and not CONSOLE and (renameBuf .. "_") or name
@@ -573,69 +554,122 @@ local function pizzaOnMarble(p)
   drawPizza(p, PCX, PCY)
 end
 
+-- the Kitchen's picker: its tabs, and the items of the open one with the key of their icon and whether it is chosen
+function KP.tabs() local l = {}; for _, c in ipairs(D.CATS) do l[#l + 1] = c end; l[#l + 1] = "_dough"; l[#l + 1] = "_sauce"; return l end
+function KP.open() return S.ktab or catOf(S.sel) end
+function KP.items(tab)
+  if tab == "_dough" then return D.DOUGH_ORDER end
+  if tab == "_sauce" then return D.SAUCE_ORDER end
+  return catList[tab]
+end
+function KP.icon(tab, id)
+  if tab == "_dough" then return "crust_" .. id end
+  if tab == "_sauce" then return id == "sem" and "crust_" .. S.dough or "sauce_" .. id end
+  return P.wholeKey(id, 0, 0)
+end
+function KP.chosen(tab) return tab == "_dough" and S.dough or tab == "_sauce" and S.sauce or S.sel end
+function KP.tabRect(i)   -- 5 tabs on the first row, 4 on the second
+  local row, k = i <= 5 and 0 or 1, i <= 5 and i - 1 or i - 6
+  return KP.x + k * KP.tw + row * 13, KP.ty + row * 21, KP.tw - 1, 19
+end
+function KP.cellXY(j) return KP.x + ((j - 1) % KP.cols) * KP.cell, KP.gy + math.floor((j - 1) / KP.cols) * KP.cell end
+function KP.choose(tab, id)
+  if tab == "_dough" then S.dough = id; changed()
+  elseif tab == "_sauce" then S.sauce = id; changed()
+  else if id ~= S.sel then S.cut = "w" end; S.sel = id; dirty = true end   -- a new topping starts whole
+end
+function KP.openTab(tab)
+  S.ktab = tab
+  if tab:sub(1, 1) ~= "_" and catOf(S.sel) ~= tab then KP.choose(tab, catList[tab][1]) end
+end
+-- the D-pad: around the icons; up from the first row goes to the tabs, where left/right change group
+function KP.button(b)
+  local tabs, tab = KP.tabs(), KP.open()
+  if S.kfocus == "tabs" then
+    if b == "dpleft" or b == "dpright" then KP.openTab(tabs[(idxIn(tabs, tab) - 1 + (b == "dpleft" and -1 or 1)) % #tabs + 1])
+    elseif b == "dpdown" then S.kfocus = "grid" end
+    return
+  end
+  local list = KP.items(tab)
+  local j = idxIn(list, KP.chosen(tab))
+  if b == "dpleft" then j = math.max(1, j - 1)
+  elseif b == "dpright" then j = math.min(#list, j + 1)
+  elseif b == "dpdown" then j = math.min(#list, j + KP.cols)
+  elseif b == "dpup" then if j <= KP.cols then S.kfocus = "tabs"; return end; j = j - KP.cols end
+  KP.choose(tab, list[j])
+end
+function KP.touch(x, y)
+  for i, tab in ipairs(KP.tabs()) do
+    local tx, ty, tw, th = KP.tabRect(i)
+    if x >= tx and x < tx + tw and y >= ty and y < ty + th then KP.openTab(tab); S.kfocus = "grid"; return true end
+  end
+  local tab = KP.open()
+  for j, id in ipairs(KP.items(tab)) do
+    local cx, cy = KP.cellXY(j)
+    if x >= cx and x < cx + KP.cell and y >= cy and y < cy + KP.cell then KP.choose(tab, id); S.kfocus = "grid"; return true end
+  end
+  if y >= KP.cutY - 2 and x < 180 then setCut(x < KP.cutMid and 0 or 1); return true end
+  return false
+end
+
 local function drawKitchenBottom()
   marble()
   pizzaOnMarble(S)
-  nameStrip(S.name or t("k.newname"))
-  hit(0, 0, BW, OY, renameDraft)
-  -- right side: name plate and two bowls (whole / chopped)
+  -- on top: new pizza, add to the menu, the menu; under them the pizza's name (tap it to rename)
+  local x = plateBtn(t("k.fresh"), 4, 2, newDraft, nil, 17, isArmed("new"))
+  x = plateBtn(t(S.editing and "k.save.edit" or "k.save.new"), x + 5, 2, savePizza, nil, 17)
+  plateBtn(t("nav.menu"), x + 5, 2, function() S.tab = "menu"; clampSel(); dirty = true end, nil, 17)
+  local s = renaming and not CONSOLE and (renameBuf .. "_") or S.name or t("k.newname")
+  benchLabel(fitText(s, "tiny", 176), PCX, 21, C.ink, { 1, 1, 1, .4 })
+  hit(PCX - 88, 20, 176, 14, renameDraft)
+  -- lower left: whole | chopped, as words
   local sel, cut = S.sel, curCut()
-  love.graphics.push(); love.graphics.translate(0, OY)
-  local cx = BOWLS[1].x + BOWL_W / 2
-  local label = P.upper(P.ingName(sel))
-  local hw = math.min(BW - cx - 3, math.max(46, math.ceil(fw("tiny", label) / 2) + 6))
-  col(hex("#4a260f")); love.graphics.rectangle("fill", cx - hw, 6, hw * 2, 13)
-  col(C.gold); love.graphics.rectangle("fill", cx - hw + 1, 7, hw * 2 - 2, 11)
-  col(hex("#fbe39a")); love.graphics.rectangle("fill", cx - hw + 1, 7, hw * 2 - 2, 1)
-  benchLabel(fitText(label, "tiny", hw * 2 - 4), cx, 7, hex("#3a2706"), hex("#fbe39a", .8))
-  for _, b in ipairs(BOWLS) do
-    local on, ok = b.g == cut, b.g == 0 or P.canGrate(sel)
-    local bx, by = b.x + BOWL_W / 2, b.y + 13
-    if on then
-      pxRect(b.x - 5, b.y - 4, BOWL_W + 10, BOWL_H + 18, hex("#3a2706"))
-      pxRect(b.x - 4, b.y - 3, BOWL_W + 8, BOWL_H + 16, C.gold)
-      pxRect(b.x - 3, b.y - 2, BOWL_W + 6, BOWL_H + 14, hex("#94661a"))
-    end
-    spr("bowl", bx, b.y + BOWL_H / 2)
-    if ok then
-      local f0 = A.frames[sel .. "_0"]
-      if b.g == 0 and P.canRotate(sel) then sprFit(P.wholeKey(sel, 0, curAng()), bx, by + 1, 44)
-      elseif b.g == 1 and P.BIG_SHRED[sel] then sprFit(sel .. "_g0", bx, by + 2, 46)   -- the big cheese handful
-      elseif b.g == 0 and f0 and f0[4] > 36 then sprFit(sel .. "_0", bx, by + 1, 40)   -- one big piece fills the bowl
-      else
-        local k = b.g == 1 and "_g" or "_"
-        spr(sel .. k .. 1, bx - 9, by - 1); spr(sel .. k .. 2, bx + 9, by); spr(sel .. k .. 0, bx, by + 2)
-      end
-    end
-    local key = b.g == 0 and "bench.whole" or (ok and (P.isCheese(sel) and "bench.grated" or "bench.chopped") or "bench.nograte." .. P.noCutKind(sel))
-    benchLabel(t(key), bx, b.y + BOWL_H + 3, on and C.ink or hex("#6c5233"))
+  local labels = { t("bench.whole"), t(P.canGrate(sel) and (P.isCheese(sel) and "bench.grated" or "bench.chopped") or "bench.nograte." .. P.noCutKind(sel)) }
+  local cx = 8
+  for g = 0, 1 do
+    local label, w = labels[g + 1], fw("tiny", labels[g + 1])
+    if g == cut then col(hex("#3a2706")); love.graphics.rectangle("fill", cx - 3, KP.cutY - 2, w + 6, 17); col(C.gold)
+    else col(g == 1 and not P.canGrate(sel) and hex("#b9a688") or hex("#6c5233")) end
+    fprint("tiny", label, cx, KP.cutY)
+    cx = cx + w + 6
+    if g == 0 then KP.cutMid = cx; col(hex("#6c5233")); fprint("tiny", "|", cx, KP.cutY); cx = cx + 10 end
   end
-  -- the little LCD: cost, pieces, weight
-  local lx, ly, lw = BOWLS[1].x - 13, 154, BOWL_W + 26
-  col(hex("#2a1407")); love.graphics.rectangle("fill", lx - 2, ly - 2, lw + 4, 44)
-  col(hex("#081008")); love.graphics.rectangle("fill", lx, ly, lw, 40)
-  col(C.lcd)
-  local rows = { { "bench.c", P.eur(an.cost) }, { "bench.n", tostring(#S.pieces) }, { "bench.w", P.fmtG(P.pizzaGrams(S)) } }
-  for k, r in ipairs(rows) do
-    local y = ly + 3 + (k - 1) * 12
-    fprint("tiny", t(r[1]), lx + 3, y)
-    fprint("tiny", r[2], lx + lw - 3 - fw("tiny", r[2]), y)
+  -- right: the groups, then the open group's icons
+  local tabs, open = KP.tabs(), KP.open()
+  for i, tab in ipairs(tabs) do
+    local tx, ty, tw, th = KP.tabRect(i)
+    local icon = function(a)
+      if tab == "_dough" then sprFit("crust_" .. S.dough, tx + tw / 2, ty + th / 2, 15)
+      elseif tab == "_sauce" then sprFit(S.sauce == "sem" and "crust_" .. S.dough or "sauce_" .. S.sauce, tx + tw / 2, ty + th / 2, 15)
+      else spr("cat_" .. tab, tx + tw / 2, ty + th / 2, a) end
+    end
+    if tab == open then
+      col(hex("#f3e6c6")); love.graphics.rectangle("fill", tx, ty, tw, th); pxRect(tx, ty, tw, th, C.gold); icon()
+      if S.kfocus == "tabs" then pxRect(tx - 2, ty - 2, tw + 4, th + 4, { 1, 1, 1 }) end
+    else
+      col(hex(tab:sub(1, 1) == "_" and "#5a3a1a" or "#7a4520")); love.graphics.rectangle("fill", tx, ty + 1, tw, th - 1); icon(.75)
+    end
   end
-  love.graphics.pop()
-  -- the strip at the bottom: new pizza, save to the menu, the menu, language
-  local x = plateBtn(P.upper(t("k.fresh")), 4, 224, newDraft, nil, nil, isArmed("new"))
-  x = plateBtn(P.upper(t(S.editing and "k.save.edit" or "k.save.new")), x + 4, 224, savePizza)
-  plateBtn(P.upper(t("nav.menu")), x + 4, 224, function() S.tab = "menu"; clampSel(); dirty = true end)
-  langBtn()
+  col(hex("#4a260f")); love.graphics.rectangle("fill", KP.x - 2, KP.gy - 4, 134, 1)
+  local chosen = KP.chosen(open)
+  for j, id in ipairs(KP.items(open)) do
+    local gx, gy = KP.cellXY(j)
+    if gy + KP.cell > 240 then break end
+    if id == chosen then
+      col(hex("#4a260f")); love.graphics.rectangle("fill", gx, gy, KP.cell, KP.cell)
+      pxRect(gx, gy, KP.cell, KP.cell, S.kfocus == "tabs" and C.gold or hex("#ffe08a"))
+    else col({ 1, 1, 1, .35 }); love.graphics.rectangle("fill", gx + 1, gy + 1, KP.cell - 2, KP.cell - 2) end
+    sprFit(KP.icon(open, id), gx + KP.cell / 2, gy + KP.cell / 2, 21)
+  end
 end
 
 -- ---------------------------------------------------------------- bottom screen: the chosen menu pizza
 local function lcd(x, y, w, rows)
-  local h = #rows * 12 + 4
+  local h = #rows * 15 + 3
   col(hex("#2a1407")); love.graphics.rectangle("fill", x - 2, y - 2, w + 4, h + 4)
   col(hex("#081008")); love.graphics.rectangle("fill", x, y, w, h)
   for k, r in ipairs(rows) do
-    local yy = y + 3 + (k - 1) * 12
+    local yy = y + 2 + (k - 1) * 15
     col(C.lcd); fprint("tiny", r[1], x + 3, yy)
     col(r[3] or C.lcd); fprint("tiny", r[2], x + w - 3 - fw("tiny", r[2]), yy)
   end
@@ -644,13 +678,12 @@ local function drawMenuBottom()
   marble()
   local p = selPizza()
   local strip = function()
-    local x = plateBtn(P.upper(t("nav.cozinha")), 4, 224, function() S.tab = "kitchen"; dirty = true end)
-    plateBtn(P.upper(t("k.fresh")), x + 4, 224, newDraft, nil, nil, isArmed("new"))
-    langBtn()
+    local x = plateBtn(t("nav.cozinha"), 4, 221, function() S.tab = "kitchen"; dirty = true end)
+    plateBtn(t("k.fresh"), x + 5, 221, newDraft, nil, nil, isArmed("new"))
   end
   if not p then   -- the "+ Create new pizza" row (or an empty menu)
     if #S.menu == 0 then text(t("menu.empty"), 20, 60, "body", C.ink, "center", 280) end
-    plateBtn(P.upper(t("menu.new", { n = #S.menu })), 60, 130, newDraft, 200, 24)
+    plateBtn(t("menu.new", { n = #S.menu }), 60, 130, newDraft, 200, 24)
     strip(); return
   end
   local a = anOf(p)
@@ -658,26 +691,26 @@ local function drawMenuBottom()
   nameStrip(p.name)
   hit(0, 0, BW, OY, renamePizza)
   -- right column: price with - and +, the figures, edit / rename / remove
-  local rx, rw = 222, 94
-  plateBtn("-", rx, 30, function() priceStep(-.5) end, 18, 22)
-  plateBtn("+", rx + rw - 18, 30, function() priceStep(.5) end, 18, 22)
-  text(P.eur(p.price), rx + 18, 33, "body", C.ink, "center", rw - 36)
+  local rx, rw = 186, 130
+  plateBtn("-", rx, 26, function() priceStep(-.5) end, 22, 22)
+  plateBtn("+", rx + rw - 22, 26, function() priceStep(.5) end, 22, 22)
+  text(P.eur(p.price), rx + 22, 28, "body", C.ink, "center", rw - 44)
   local margin = p.price - a.cost
-  lcd(rx, 62, rw, {
-    { fitText(P.upper(t("k.q")), "tiny", 60), tostring(a.q), P.qColor(a.q) },
-    { t("bench.c"), P.eur(a.cost) },
-    { fitText(P.upper(t("menu.margin")), "tiny", 50), P.eur(margin), margin > 0 and C.good or C.bad },
+  lcd(rx, 56, rw, {
+    { t("k.q"), tostring(a.q), P.qColor(a.q) },
+    { l3("kcost"), P.eur(a.cost) },
+    { t("menu.margin"), P.eur(margin), margin > 0 and C.good or C.bad },
   })
-  plateBtn(P.upper(t("menu.edit")), rx, 114, editPizza, rw, 18)
-  plateBtn(l3("rename"), rx, 138, renamePizza, rw, 18)
-  plateBtn(fitText(P.upper(t(isArmed("remove") and "menu.confirm" or "menu.remove")), "tiny", rw - 6), rx, 162, removePizza, rw, 18, isArmed("remove"))
+  plateBtn(t("menu.edit"), rx, 112, editPizza, rw, 19)
+  plateBtn(l3("renamel"), rx, 135, renamePizza, rw, 19)
+  plateBtn(fitText(t(isArmed("remove") and "menu.confirm" or "menu.remove"), "tiny", rw - 6), rx, 158, removePizza, rw, 19, isArmed("remove"))
   -- who picks it: the share of each customer group that would choose this pizza
-  text(fitText(t("menu.who"), "tiny", rw), rx, 184, "tiny", C.ink)
+  text(fitText(t("menu.who"), "tiny", rw), rx, 181, "tiny", C.ink)
   local W, i = shares(), S.msel
   for j, g in ipairs(D.SEG_ORDER) do
-    local x, y, v = rx - 2 + ((j - 1) % 2) * 52, 196 + math.floor((j - 1) / 2) * 12, math.floor(W.sh[g][i] * 100 + .5)
-    col(hex(D.SEG[g].col), v > 0 and 1 or .4); love.graphics.rectangle("fill", x, y + 3, 6, 6)
-    text(t("seg." .. g):sub(1, 3) .. " " .. v .. "%", x + 8, y, "tiny", v > 0 and C.ink or hex("#9a8a70"))
+    local x, y, v = rx + ((j - 1) % 2) * 66, 196 + math.floor((j - 1) / 2) * 15, math.floor(W.sh[g][i] * 100 + .5)
+    col(hex(D.SEG[g].col), v > 0 and 1 or .4); love.graphics.rectangle("fill", x, y + 4, 7, 7)
+    text(t("seg." .. g):sub(1, 3) .. " " .. v .. "%", x + 10, y, "tiny", v > 0 and C.ink or hex("#9a8a70"))
   end
   strip()
 end
@@ -685,6 +718,10 @@ end
 local drawBottom   -- (defined with the other screens)
 
 -- ---------------------------------------------------------------- top screen: picker and analysis
+local function keys(s)   -- the buttons of a screen, one line at the bottom (and START, when it fits)
+  local all = s .. "   " .. l3("startopt")
+  text(fw("tiny", all) <= 396 and all or s, 0, 224, "tiny", C.dim, "center", 400)
+end
 local function meter(x, y, w, h, v, c)
   col(hex("#000000", .45)); love.graphics.rectangle("fill", x, y, w, h)
   col(c); love.graphics.rectangle("fill", x, y, math.floor(w * v / 100 + .5), h)
@@ -700,85 +737,70 @@ local function goTab(step)
   S.tab = TABS[k]; armed = nil; clampSel(); dirty = true
 end
 local function stars(r) return string.format(P.lang() == "pt" and "%.1f" or "%.1f", r):gsub("%.", P.lang() == "pt" and "," or ".") .. "*" end
-drawHeader = function()
-  col(C.panel); love.graphics.rectangle("fill", 0, 0, 400, 18)
-  local x = 6
-  for _, tb in ipairs(TABS) do
-    local s = P.upper(t(TAB_KEY[tb]))
-    local on = tb == S.tab
-    text(s, x, 4, "tiny", on and C.gold or C.dim)
-    if on then col(C.gold); love.graphics.rectangle("fill", x, 15, fw("tiny", s), 1) end
-    x = x + fw("tiny", s) + 9
-  end
-  text(P.eur(S.money) .. "   " .. stars(S.rep), 200, 3, "small", S.money < 0 and C.bad or C.cream, "right", 194)
+drawHeader = function(alpha)   -- L, the screen before, this screen, the one after, R; then cash and stars
+  col(C.panel, alpha); love.graphics.rectangle("fill", 0, 0, 400, 20)
+  local i = idxIn(TABS, S.tab)
+  local prev, cur, nxt = t(TAB_KEY[TABS[(i - 2) % #TABS + 1]]), t(TAB_KEY[S.tab]), t(TAB_KEY[TABS[i % #TABS + 1]])
+  local function key(k, x) col(hex("#4a260f")); love.graphics.rectangle("fill", x, 2, 15, 16); text(k, x, 3, "tiny", C.cream, "center", 15) end
+  key("L", 4)
+  text(prev, 24, 3, "tiny", C.dim)
+  local x = 24 + fw("tiny", prev) + 9
+  text(cur, x, 2, "body", C.gold)
+  x = x + fw("body", cur) + 9
+  text(nxt, x, 3, "tiny", C.dim)
+  key("R", x + fw("tiny", nxt) + 6)
+  text(P.eur(S.money) .. "  " .. stars(S.rep), 200, 2, "body", S.money < 0 and C.bad or C.cream, "right", 194)
 end
 
 local function drawTop()
   col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
   drawHeader()
-  -- left: the topping picker
-  local cat = catOf(S.sel)
-  local list = catList[cat]
-  local k = idxIn(list, S.sel)
-  -- the groups as tabs with their symbols (as on phones): L/R change group, the open one is light and raised
-  col(C.panel); love.graphics.rectangle("fill", 6, 20, 188, 20)
-  text("L", 8, 25, "small", C.dim); text("R", 6, 25, "small", C.dim, "right", 186)
-  for i, c in ipairs(D.CATS) do
-    local tx = 18 + (i - 1) * 24
-    if c == cat then
-      col(hex("#f3e6c6")); love.graphics.rectangle("fill", tx, 20, 23, 20)
-      pxRect(tx, 20, 23, 20, C.gold)
-      spr("cat_" .. c, tx + 11.5, 30)
-    else
-      col(hex("#7a4520")); love.graphics.rectangle("fill", tx + 1, 23, 21, 16)
-      spr("cat_" .. c, tx + 11.5, 31, .7)
-    end
-  end
-  for s = -2, 2 do
-    local id = list[(k - 1 + s) % #list + 1]
-    local cx, cy = 100 + s * 38, 58
-    col(hex(s == 0 and "#4a260f" or "#1a0d05")); love.graphics.rectangle("fill", cx - 17, cy - 17, 34, 34)
-    if s == 0 then pxRect(cx - 18, cy - 18, 36, 36, C.gold) end
-    sprFit(P.wholeKey(id, 0, 0), cx, cy, 31)
-  end
-  text(P.ingName(S.sel), 6, 80, "body", C.cream, "center", 188)
-  local cutL = curCut() == 1 and t(P.isCheese(S.sel) and "bench.grated" or "bench.chopped") or t("bench.whole")
-  text(P.eur(P.ingC(S.sel)) .. " · " .. cutL, 6, 97, "small", C.dim, "center", 188)
-  col(C.panel); love.graphics.rectangle("fill", 6, 116, 188, 38)
-  text(t("k.dough") .. ":", 10, 120, "small", C.dim); text(t("dough." .. S.dough), 70, 120, "small", C.cream)
-  text(t("k.sauce") .. ":", 10, 137, "small", C.dim); text(t("sauce." .. S.sauce), 70, 137, "small", C.cream)
-  -- notes
-  local y = 160
-  if an.n == 0 then
-    text(t("k.empty"), 6, y, "small", C.dim, "left", 188)
+  -- left: the chosen topping (its picture, price and weight a portion, who loves it, its combos)
+  local id = S.sel
+  col(C.panel); love.graphics.rectangle("fill", 4, 24, 194, 74)
+  col(hex("#f3e6c6")); love.graphics.rectangle("fill", 8, 28, 46, 46); pxRect(8, 28, 46, 46, C.gold)
+  sprFit(P.wholeKey(id, 0, curAng()), 31, 51, 40)
+  text(fitText(P.ingName(id), "body", 138), 60, 28, "body", C.cream)
+  local cutL = curCut() == 1 and t(P.isCheese(id) and "bench.grated" or "bench.chopped") or t("bench.whole")
+  text(fitText(P.eur(P.ingC(id)) .. " · " .. P.fmtG(P.pieceGrams({ i = id, g = curCut() == 1 or nil })) .. " · " .. cutL, "small", 136), 60, 47, "small", C.dim)
+  local wk = P.week()
+  local fan = P.has(D.CASA, id) and t("seg.estudante") or P.has(D.EXOTIC, id) and t("seg.turista") or nil
+  if wk.ing == id then text(l3("kweek"), 60, 62, "small", C.good)
+  elseif wk.low == id then text(l3("klow"), 60, 62, "small", C.bad)
+  elseif fan then text("♥ " .. fan, 60, 62, "small", C.good) end
+  local cs = {}
+  for _, c in ipairs(D.COMBOS) do for _, r in ipairs(c.req) do if r == id then cs[#cs + 1] = t("combo." .. c.id); break end end end
+  if #cs > 0 then text(fitText(l3("kcombo") .. ": " .. table.concat(cs, ", "), "small", 186), 8, 79, "small", C.combo) end
+  -- dough, sauce, the notes
+  col(C.panel); love.graphics.rectangle("fill", 4, 102, 194, 38)
+  text(t("dough." .. S.dough), 10, 105, "small", C.cream); text(t("k.dough"), 10, 105, "small", C.dim, "right", 182)
+  text(t("sauce." .. S.sauce), 10, 121, "small", C.cream); text(t("k.sauce"), 10, 121, "small", C.dim, "right", 182)
+  local y = 146
+  if an.n == 0 then text(t("k.empty"), 6, y, "small", C.dim, "left", 190)
   else
     for i = 1, math.min(4, #an.notes) do
       local nt = an.notes[i]
-      text(fitText(nt[2], "small", 188), 6, y, "small", nt[1] == "good" and C.good or nt[1] == "combo" and C.combo or C.bad)
-      y = y + 14
+      text(fitText(nt[2], "small", 190), 6, y, "small", nt[1] == "good" and C.good or nt[1] == "combo" and C.combo or C.bad)
+      y = y + 17
     end
   end
-  -- right: quality, cost, appeal
-  local rx = 206
-  col(C.panel); love.graphics.rectangle("fill", rx - 4, 22, 196, 196)
+  -- right: quality, cost, suggested price, appeal
+  local rx = 208
+  col(C.panel); love.graphics.rectangle("fill", rx - 4, 24, 192, 196)
   local qc = P.qColor(an.q)
-  text(t("k.q"), rx, 26, "small", C.dim)
-  text(tostring(an.q), rx, 38, "big", qc)
-  meter(rx + 52, 48, 130, 8, an.q, qc)
-  text(t("k.cost"), rx, 72, "small", C.dim)
-  text(P.eur(an.cost), rx, 86, "body", C.cream)
-  local nStr = tostring(an.n); if P.lang() == "pt" then nStr = nStr:gsub("%.", ",") end
-  text(fitText(t("k.portions", { n = nStr, p = P.eur(P.suggestPrice(an.cost)) }), "small", 186), rx, 104, "small", C.dim)
-  text(fitText(t("k.appeal"), "small", 186), rx, 124, "small", C.dim)
+  text(t("k.q"), rx, 27, "small", C.dim)
+  text(tostring(an.q), rx, 42, "big", qc)
+  meter(rx + 56, 54, 124, 8, an.q, qc)
+  text(l3("kcost"), rx, 80, "small", C.dim); text(P.eur(an.cost), rx, 78, "body", C.cream, "right", 180)
+  text(l3("ksugg"), rx, 98, "small", C.dim); text(P.eur(P.suggestPrice(an.cost)), rx, 96, "body", C.cream, "right", 180)
+  text(l3("kappeal"), rx, 122, "small", C.dim)
   for i, sk in ipairs(D.SEG_ORDER) do
-    local yy = 140 + (i - 1) * 18
-    text(fitText(t("seg." .. sk), "small", 70), rx, yy, "small", C.cream)
-    meter(rx + 74, yy + 3, 88, 8, an.appeal[sk], hex(D.SEG[sk].col))
-    text(tostring(an.appeal[sk]), rx + 166, yy, "small", C.cream)
+    local yy = 140 + (i - 1) * 19
+    text(fitText(t("seg." .. sk), "small", 76), rx, yy, "small", C.cream)
+    meter(rx + 80, yy + 5, 72, 8, an.appeal[sk], hex(D.SEG[sk].col))
+    text(tostring(an.appeal[sk]), rx, yy, "small", C.cream, "right", 180)
   end
-  -- buttons
-  text(l3("keys1"), 0, 214, "tiny", C.dim, "center", 400)
-  text(l3("keys2"), 0, 226, "tiny", C.dim, "center", 400)
+  keys(l3("keys1"))
 end
 
 -- a menu pizza drawn small (the whole 170 px pizza scaled)
@@ -787,7 +809,7 @@ local function miniPizza(p, cx, cy, size)
   drawPizza(p, 0, 0)
   love.graphics.pop()
 end
-local ROW_H, ROWS = 34, 5
+local ROW_H, ROWS = 37, 5
 local function drawMenuTop()
   col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
   drawHeader()
@@ -802,7 +824,7 @@ local function drawMenuTop()
   for row = 0, ROWS - 1 do
     local k = first + row
     if k > n then break end
-    local y = 38 + row * ROW_H
+    local y = 37 + row * ROW_H
     local on = k == S.msel
     col(on and hex("#4a260f") or C.panel); love.graphics.rectangle("fill", 6, y, 388, ROW_H - 3)
     if on then pxRect(5, y - 1, 390, ROW_H - 1, C.gold) end
@@ -810,18 +832,17 @@ local function drawMenuTop()
     if p then
       local a = anOf(p)
       miniPizza(p, 24, y + 15, 28)
-      text(fitText(p.name, "body", 200), 44, y + 1, "body", C.cream)
+      text(fitText(p.name, "body", 220), 44, y + 1, "body", C.cream)
       text(fitText(t("dough." .. p.dough) .. " · " .. t("sauce." .. p.sauce), "tiny", 200), 44, y + 18, "tiny", C.dim)
       text(P.eur(p.price), 250, y + 1, "body", C.gold, "right", 138)
       local margin = p.price - a.cost
-      text("Q" .. a.q, 250, y + 18, "tiny", P.qColor(a.q))
+      text("Q" .. a.q, 252, y + 18, "tiny", P.qColor(a.q))
       text(t("menu.margin") .. " " .. P.eur(margin), 280, y + 18, "tiny", margin > 0 and C.good or C.bad, "right", 108)
     else
       text(t("menu.new", { n = #S.menu }), 6, y + 8, "body", on and C.gold or C.dim, "center", 388)
     end
   end
-  text(l3("mkeys1"), 0, 214, "tiny", C.dim, "center", 400)
-  text(l3("nav"), 0, 226, "tiny", C.dim, "center", 400)
+  keys(l3("mkeys1"))
 end
 
 local function drawToast()
@@ -875,7 +896,6 @@ local function lcdRows()
   local c = a and a.cnt or { served = 0, rival = 0, left = 0, rev = 0 }
   local m = a and math.min(a.t / D.DAY_SECONDS, 1) * 11 * 60 or 0
   local clock = string.format("%02d:%02d", 12 + math.floor(m / 60), math.floor(m % 60 / 15) * 15)
-  local share = (c.served + c.rival > 0) and (math.floor(c.served / (c.served + c.rival) * 100 + .5) .. "%") or "--"
   local rep = string.format("%.1f", S.rep); if P.lang() == "pt" then rep = rep:gsub("%.", ",") end
   return {
     { t("lcd.day") .. " " .. S.day .. " " .. P.upper(G.weekday(S.day)), clock },
@@ -884,12 +904,9 @@ local function lcdRows()
     { t("lcd.served"), tostring(c.served) },
     { t("lcd.rival"), tostring(c.rival) },
     { t("lcd.left"), tostring(c.left) },
-    { t("lcd.share"), share },
     false,
     { t("lcd.cooks"), tostring(#G.crew(S, "cook")) },
     { t("lcd.waiters"), tostring(#G.crew(S, "waiter")) },
-    { t("lcd.ovens"), tostring(S.ovens) },
-    { t("lcd.tables"), G.roomStats(S).tables .. " · " .. G.roomStats(S).seats },
     { t("lcd.cap"), c.served .. "/" .. math.min(G.capacity(S), G.serviceCap(S)) },
     false,
     { t("lcd.rev"), P.eur(c.rev) },
@@ -913,15 +930,15 @@ local function drawHistTop()
       { t("hist.sum.profit"), P.eur(profit) }, { t("hist.sum.avg"), P.eur(profit / #H) }, { t("hist.sum.best"), t("hist.day") .. " " .. best.d .. " · " .. P.eur(best.p) },
     }
     for k, x in ipairs(sum) do
-      local cx, cy = 8 + ((k - 1) % 3) * 130, 38 + math.floor((k - 1) / 3) * 22
-      text(fitText(x[1], "tiny", 124), cx, cy, "tiny", C.dim); text(fitText(x[2], "small", 124), cx, cy + 9, "small", C.cream)
+      local cx, cy = 8 + ((k - 1) % 3) * 130, 38 + math.floor((k - 1) / 3) * 30
+      text(fitText(x[1], "tiny", 124), cx, cy, "tiny", C.dim); text(fitText(x[2], "small", 124), cx, cy + 13, "small", C.cream)
     end
     -- profit by day: the last 30 days, a bar each, green above the line, red below
-    text(t("hist.chart"), 8, 84, "tiny", C.dim)
+    text(t("hist.chart"), 8, 98, "tiny", C.dim)
     local from = math.max(1, #H - 29)
     local mx = 1
     for k = from, #H do mx = math.max(mx, math.abs(H[k].p)) end
-    local x0, y0, bw, hh = 8, 126, math.floor(384 / 30), 28
+    local x0, y0, bw, hh = 8, 140, math.floor(384 / 30), 24
     col(C.dim, .5); love.graphics.rectangle("fill", x0, y0, 384, 1)
     for k = from, #H do
       local h = math.floor(math.abs(H[k].p) / mx * hh + .5)
@@ -934,26 +951,26 @@ local function drawHistTop()
     if any then
       local all = math.max(1, tot[1] + tot[2] + tot[3])
       local x = 8
-      text(t("face.title"), x, 140, "tiny", C.dim); x = x + fw("tiny", t("face.title")) + 10
+      text(t("face.title"), x, 146, "tiny", C.dim); x = x + fw("tiny", t("face.title")) + 10
       for k, key in ipairs({ "good", "meh", "bad" }) do
-        SALA.face(key, x + 5, 138)
+        SALA.face(key, x + 5, 146)
         local s = math.floor(tot[k] / all * 100 + .5) .. "% " .. t("face." .. key)
-        text(s, x + 13, 140, "tiny", C.cream); x = x + 13 + fw("tiny", s) + 12
+        text(s, x + 13, 146, "tiny", C.cream); x = x + 13 + fw("tiny", s) + 12
       end
     end
     -- day by day, the newest first
     local cols = { 8, 60, 120, 190 }
-    local y = 162
+    local y = 164
     for k, s2 in ipairs({ t("hist.day"), t("hist.served"), t("hist.profit"), t("hist.top") }) do text(s2, cols[k], y, "tiny", C.dim) end
-    for k = #H, math.max(1, #H - 3), -1 do
+    for k = #H, math.max(1, #H - 2), -1 do
       local h = H[k]
-      y = y + 11
+      y = y + 14
       text(tostring(h.d), cols[1], y, "tiny", C.cream); text(h.n .. "/" .. h.N, cols[2], y, "tiny", C.cream)
       text(P.eur(h.p), cols[3], y, "tiny", h.p >= 0 and C.good or C.bad)
       text(fitText(h.top ~= "" and (h.top .. " ×" .. h.topN) or "—", "tiny", 200), cols[4], y, "tiny", C.cream)
     end
   end
-  text(l3("hback") .. "   " .. l3("nav"), 0, 226, "tiny", C.dim, "center", 400)
+  keys(l3("hback"))
 end
 
 -- the day: the dining room on the top screen (sala.lua, 320 wide, centred), with the clock and the takings on the
@@ -965,63 +982,53 @@ local function drawDayTop()
   SALA.draw(anim, anim and anim.sc or idleScene, S)
   local lbl = P.upper(S.rival.name) .. " >"
   local w = fw("tiny", lbl) + 8
-  col(hex("#120a04", .75)); love.graphics.rectangle("fill", 316 - w, 225, w, 13)
-  text(lbl, 316 - w, 227, "tiny", hex("#ffcf4a"), "center", w)
+  col(hex("#120a04", .75)); love.graphics.rectangle("fill", 316 - w, 223, w, 16)
+  text(lbl, 316 - w, 224, "tiny", hex("#ffcf4a"), "center", w)
   if anim then
     for _, b in ipairs(anim.bubbles) do
       local bw = fw("tiny", b.s) + 6
       local x = math.max(2, math.min(318 - bw, b.x - bw / 2))
-      col(hex("#000000", .7)); love.graphics.rectangle("fill", x, math.max(20, b.y), bw, 12)
-      text(b.s, x, math.max(20, b.y) + 1, "tiny", b.c, "center", bw)
+      col(hex("#000000", .7)); love.graphics.rectangle("fill", x, math.max(22, b.y), bw, 16)
+      text(b.s, x, math.max(22, b.y) + 1, "tiny", b.c, "center", bw)
     end
     if anim.paused then
       local s = P.upper(t("run.pause"))
       local pw = fw("small", s) + 16
-      col(hex("#120a04", .8)); love.graphics.rectangle("fill", 160 - pw / 2, 110, pw, 20)
-      text(s, 160 - pw / 2, 113, "small", C.gold, "center", pw)
+      col(hex("#120a04", .8)); love.graphics.rectangle("fill", 160 - pw / 2, 108, pw, 24)
+      text(s, 160 - pw / 2, 112, "small", C.gold, "center", pw)
     end
   end
   love.graphics.pop()
   -- the side strips: day and clock, takings; the faces so far
   local rows = lcdRows()
-  col(hex("#2a1407")); love.graphics.rectangle("fill", 0, 18, 40, 222); love.graphics.rectangle("fill", 360, 18, 40, 222)
-  text(t("lcd.day"), 0, 26, "tiny", C.dim, "center", 40)
-  text(tostring(S.day), 0, 36, "small", C.cream, "center", 40)
-  text(rows[1][2], 0, 54, "tiny", C.lcd, "center", 40)
+  col(hex("#2a1407")); love.graphics.rectangle("fill", 0, 20, 40, 220); love.graphics.rectangle("fill", 360, 20, 40, 220)
+  text(t("lcd.day"), 0, 28, "tiny", C.dim, "center", 40)
+  text(tostring(S.day), 0, 42, "body", C.cream, "center", 40)
+  text(rows[1][2], 0, 64, "tiny", C.lcd, "center", 40)
   if anim then
-    text("$", 0, 76, "tiny", C.dim, "center", 40)
-    text(fitText(P.eur(anim.cnt.rev):gsub("%.%d+$", ""), "tiny", 38), 0, 86, "tiny", C.good, "center", 40)
+    text("$", 0, 90, "tiny", C.dim, "center", 40)
+    text(fitText(P.eur(anim.cnt.rev):gsub("%.%d+$", ""), "tiny", 38), 0, 104, "tiny", C.good, "center", 40)
     for k, key in ipairs({ "good", "meh", "bad" }) do
-      local y = 30 + (k - 1) * 30
+      local y = 34 + (k - 1) * 34
       SALA.face(key, 380, y)
-      text(tostring(anim.faces[key]), 360, y + 13, "tiny", C.cream, "center", 40)
+      text(tostring(anim.faces[key]), 360, y + 12, "tiny", C.cream, "center", 40)
     end
   end
-  -- the header on top, see-through over the back wall
-  col(C.panel, .85); love.graphics.rectangle("fill", 0, 0, 400, 18)
-  local x = 6
-  for _, tb in ipairs(TABS) do
-    local s = P.upper(t(TAB_KEY[tb]))
-    local on = tb == S.tab
-    text(s, x, 4, "tiny", on and C.gold or C.dim)
-    if on then col(C.gold); love.graphics.rectangle("fill", x, 15, fw("tiny", s), 1) end
-    x = x + fw("tiny", s) + 9
-  end
-  text(P.eur(S.money) .. "   " .. stars(S.rep), 200, 3, "small", S.money < 0 and C.bad or C.cream, "right", 194)
+  drawHeader(.85)   -- see-through over the back wall
 end
 local function drawDayBottom()
   col(C.bg); love.graphics.rectangle("fill", 0, 0, 320, 240)
   -- the LCD
   col(hex("#2a1407")); love.graphics.rectangle("fill", 2, 2, 156, 172)
   col(hex("#081008")); love.graphics.rectangle("fill", 4, 4, 152, 168)
-  local y = 7
+  local y = 6
   for _, r in ipairs(lcdRows()) do
     if r then
-      text(fitText(r[1], "tiny", 96), 7, y, "tiny", C.lcd)
+      text(fitText(r[1], "tiny", 146 - fw("tiny", r[2]) - 6), 7, y, "tiny", C.lcd)
       text(r[2], 7, y, "tiny", C.lcd, "right", 146)
-      y = y + 10
+      y = y + 13
     else
-      col(C.lcd, .35); love.graphics.rectangle("fill", 7, y + 4, 146, 1); y = y + 9
+      col(C.lcd, .35); love.graphics.rectangle("fill", 7, y + 5, 146, 1); y = y + 9
     end
   end
   -- right: contest today, news, the manager's notes
@@ -1030,8 +1037,8 @@ local function drawDayBottom()
   if S.day % 5 == 0 then
     local entry
     for _, p in ipairs(S.menu) do if p.id == S.contestEntry then entry = p end end
-    local s = "> " .. t("day.ban", { x = P.upper(t("th." .. G.themeFor(S.day))) }) .. " " ..
-      (entry and t("day.ban.in", { p = P.upper(entry.name) }) or t("day.ban.none"))
+    local s = "> " .. t("day.ban", { x = t("th." .. G.themeFor(S.day)) }) .. " " ..
+      (entry and t("day.ban.in", { p = entry.name }) or t("day.ban.none"))
     local F = fonts.tiny
     local _, wr = F.f:getWrap(s, (w - 4) / F.s)
     local h = #wr * F.f:getHeight() * F.s + 4
@@ -1050,23 +1057,20 @@ local function drawDayBottom()
   for _, l in ipairs(lines) do
     local _, wrapped = F.f:getWrap(l[1], (w - 4) / F.s)
     local h = #wrapped * F.f:getHeight() * F.s
-    if y + h > 176 then break end
+    if y + h > 180 then break end
     text(l[1], x, y, "tiny", l[2], "left", w - 4)
     y = y + h + 3
   end
-  text(anim and l3("drun") or (l3("dkeys") .. "   " .. l3("hkeys")), 0, 180, "tiny", C.dim, "center", 320)
+  text(anim and l3("drun") or (l3("dkeys") .. "   " .. l3("hkeys")), 0, 186, "tiny", C.dim, "center", 320)
   if anim then
     local bx = 6
-    bx = plateBtn(P.upper(t(anim.paused and "run.resume" or "run.pause")), bx, 196, function() anim.paused = not anim.paused end, nil, 22, anim.paused) + 6
+    bx = plateBtn(t(anim.paused and "run.resume" or "run.pause"), bx, 206, function() anim.paused = not anim.paused end, nil, 26, anim.paused) + 6
     for _, v in ipairs({ 1, 2, 4 }) do   -- a speed button also resumes
-      bx = plateBtn("x" .. v, bx, 196, function() anim.speed = v; anim.paused = false end, 34, 22, anim.speed == v and not anim.paused) + 6
+      bx = plateBtn("x" .. v, bx, 206, function() anim.speed = v; anim.paused = false end, 34, 26, anim.speed == v and not anim.paused) + 6
     end
-    plateBtn(P.upper(t("run.skip")), bx, 196, skipDay, 314 - bx, 22)
-    text(l3("nav"), 0, 226, "tiny", C.dim, "center", 320)
+    plateBtn(fitText(t("run.skip"), "tiny", 310 - bx), bx, 206, skipDay, 314 - bx, 26)
   else
-    plateBtn(fitText(P.upper(t("day.open", { d = S.day })), "tiny", 300), 20, 194, startDay, 280, 24)
-    text(l3("nav"), 0, 226, "tiny", C.dim, "left", 260)
-    langBtn()
+    plateBtn(fitText(t("day.open", { d = S.day }), "tiny", 300), 20, 206, startDay, 280, 26)
   end
 end
 
@@ -1075,9 +1079,9 @@ local function drawReportTop()
   col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
   drawHeader()
   local r, res = report, report.res
-  text(t("rep.close", { d = r.day, w = G.weekday(r.day) }), 8, 22, "small", C.dim)
   local net = r2(r.profit - (r.interest or 0))   -- the day's result after the bank's interest
-  text(t(net >= 0 and "rep.good" or "rep.bad") .. ": " .. P.eur(net), 8, 36, "body", net >= 0 and C.good or C.bad)
+  text(t(net >= 0 and "rep.good" or "rep.bad") .. ": " .. P.eur(net), 8, 23, "body", net >= 0 and C.good or C.bad)
+  text(t("rep.close", { d = r.day, w = G.weekday(r.day) }), 8, 25, "small", C.dim, "right", 384)
   local rows = {
     { t("rep.served"), t("rep.ofN", { n = res.served, N = res.N }) },
     { t("rep.rival", { x = S.rival.name }), tostring(res.toRival) },
@@ -1093,32 +1097,32 @@ local function drawReportTop()
   if (r.interest or 0) > 0 then money[#money + 1] = { t("rep.interest"), P.eur(-r.interest) } end
   money[#money + 1] = { t("rep.result"), P.eur(net), net >= 0 and C.good or C.bad }
   for k, row in ipairs(rows) do
-    local y = 60 + (k - 1) * 15
+    local y = 46 + (k - 1) * 16
     text(fitText(row[1], "small", 180 - fw("small", row[2])), 8, y, "small", C.cream); text(row[2], 8, y, "small", C.cream, "right", 186)
   end
   for k, row in ipairs(money) do
-    local y = 60 + (k - 1) * (#money > 5 and 13 or 15)
+    local y = 46 + (k - 1) * (#money > 5 and 14 or 16)
     text(row[1], 208, y, "small", row[3] or C.cream); text(row[2], 208, y, "small", row[3] or C.cream, "right", 186)
   end
   -- how they left: the three faces with their counts, and why the unhappy ones were (as facesHTML() in index.html)
   local fc = { res.happy, res.meh or 0, (res.sad or 0) + res.full + res.noseat + (res.nostock or 0) }
   local x = 8
-  text(t("face.title"), x, 142, "tiny", C.dim)
+  text(t("face.title"), x, 146, "tiny", C.dim)
   x = x + fw("tiny", t("face.title")) + 10
   for k, key in ipairs({ "good", "meh", "bad" }) do
-    SALA.face(key, x + 5, 140)
+    SALA.face(key, x + 5, 146)
     local s = fc[k] .. " " .. t("face." .. key)
-    text(s, x + 13, 142, "tiny", C.cream); x = x + 13 + fw("tiny", s) + 12
+    text(s, x + 13, 146, "tiny", C.cream); x = x + 13 + fw("tiny", s) + 12
   end
-  if fc[3] > 0 then text(fitText(t("face.why", { f = res.sad or 0, g = fc[3] - (res.sad or 0) }), "tiny", 384), 8, 153, "tiny", C.dim) end
+  if fc[3] > 0 then text(fitText(t("face.why", { f = res.sad or 0, g = fc[3] - (res.sad or 0) }), "tiny", 384), 8, 161, "tiny", C.dim) end
   local f = function(v) local s = string.format("%.2f", v); return P.lang() == "pt" and s:gsub("%.", ",") or s end
-  text(t("rep.rep") .. ": " .. f(r.repBefore) .. " -> " .. f(r.repAfter) .. "*", 8, 164, "small", C.gold)
-  local w = P.week(S.day)
-  local wk = t("wk.ing", { x = P.ingName(w.ing) }) .. "  " .. t("wk.low", { x = P.ingName(w.low) }) .. "  " ..
-    t("wk.combo", { x = t("combo." .. w.combo), r = G.comboReq(w.combo) })
-  col(hex("#4a260f")); love.graphics.rectangle("fill", 6, 180, 388, 36)
-  text(wk, 10, 181, "tiny", C.combo, "left", 380)
-  text(l3("rkeys"), 0, 220, "tiny", C.dim, "center", 400)
+  text(t("rep.rep") .. ": " .. f(r.repBefore) .. " -> " .. f(r.repAfter) .. "*", 8, 176, "small", C.gold)
+  local w = P.week(S.day)   -- the week, short: no reasons in brackets
+  local wk = (t("wk.ing", { x = P.ingName(w.ing) }) .. "  " .. t("wk.low", { x = P.ingName(w.low) }) .. "  " ..
+    t("wk.combo", { x = t("combo." .. w.combo), r = "" })):gsub("%s*%(.-%)", "")
+  col(hex("#4a260f")); love.graphics.rectangle("fill", 6, 192, 388, 32)
+  text(wk, 10, 193, "tiny", C.combo, "left", 380)
+  keys(l3("rkeys"))
 end
 local function closeReport()
   if report and report.res and S.over then report = { over = true }; return end
@@ -1131,7 +1135,7 @@ local function drawReportBottom()
   if r.over then
     text(t("end.title"), 10, 30, "big", C.bad, "center", 300)
     text(t("end.lead", { d = S.day - 1 }), 20, 80, "body", C.ink, "center", 280)
-    plateBtn(P.upper(t("end.again")), 60, 180, closeReport, 200, 24)
+    plateBtn(t("end.again"), 60, 180, closeReport, 200, 26)
     return
   end
   local y = 6
@@ -1142,7 +1146,7 @@ local function drawReportBottom()
   -- with several shops: how each did today (the open one first) and the day's total
   if r.others and #r.others > 0 then
     text(t("rep.shops"), 8, y, "tiny", C.ink); text(t("rep.n"), 200, y, "tiny", C.ink, "right", 50); text(t("rep.result"), 250, y, "tiny", C.ink, "right", 60)
-    y = y + 11
+    y = y + 14
     local rows = { { name = G.shopName(S), open = true, served = r.res.served, N = r.res.N, profit = r.profit } }
     for _, x in ipairs(r.others) do rows[#rows + 1] = x end
     local tot = 0
@@ -1151,31 +1155,31 @@ local function drawReportBottom()
       text(fitText(x.name .. (x.open and "" or (" · " .. t("rep.closed"))), "tiny", 190), 8, y, "tiny", C.ink)
       text(x.open and (x.served .. "/" .. x.N) or "-", 200, y, "tiny", C.ink, "right", 50)
       text(P.eur(x.profit), 250, y, "tiny", x.profit >= 0 and hex("#1f7a3a") or C.bad, "right", 60)
-      y = y + 10
+      y = y + 14
     end
     text(t("rep.total"), 8, y, "tiny", C.ink); text(P.eur(r2(tot - (r.interest or 0))), 250, y, "tiny", C.ink, "right", 60)
-    y = y + 14
+    y = y + 17
   end
   -- who bought what: each pizza sold, by customer group
   local bs = r.res and r.res.bySeg
   if bs and next(bs) then
     text(t("rep.byseg"), 8, y, "tiny", C.ink)
     for j, g in ipairs(D.SEG_ORDER) do text(t("seg." .. g):sub(1, 3), 160 + (j - 1) * 38, y, "tiny", hex(D.SEG[g].col), "right", 34) end
-    y = y + 12
+    y = y + 15
     for _, p in ipairs(S.menu) do
       local any = false
       for _, g in ipairs(D.SEG_ORDER) do if (bs[g] or {})[p.id] then any = true end end
       if any then
         text(fitText(p.name, "tiny", 148), 8, y, "tiny", C.ink)
         for j, g in ipairs(D.SEG_ORDER) do text(tostring((bs[g] or {})[p.id] or 0), 160 + (j - 1) * 38, y, "tiny", C.ink, "right", 34) end
-        y = y + 11
+        y = y + 14
       end
     end
     y = y + 4
   end
   local F = fonts.tiny
   for _, q in ipairs(r.quotes) do
-    if y > 160 then break end   -- leave room for the contest and the button
+    if y > 150 then break end   -- leave room for the contest and the button
     local s = t("seg." .. q[1]) .. ": “" .. q[2] .. "”"
     local _, wrapped = F.f:getWrap(s, 304 / F.s)
     text(s, 8, y, "tiny", C.ink, "left", 304)
@@ -1184,17 +1188,18 @@ local function drawReportBottom()
   local c = r.contest
   if c then
     y = y + 2
-    text(t("ct.res", { t = t("th." .. c.th), n = c.pos }) .. (c.prize > 0 and (" · +" .. P.eur(c.prize)) or ""), 8, y, "small", hex("#8a5a00")); y = y + 14
-    if c.dq then text(t("ct.dq", { x = c.dq }), 8, y, "tiny", C.bad); y = y + 11 end
+    text(t("ct.res", { t = t("th." .. c.th), n = c.pos }) .. (c.prize > 0 and (" · +" .. P.eur(c.prize)) or ""), 8, y, "small", hex("#8a5a00")); y = y + 16
+    if c.dq then text(t("ct.dq", { x = c.dq }), 8, y, "tiny", C.bad); y = y + 14 end
     for k, x in ipairs(c.rows) do
       local cc = x.me and hex("#8a5a00") or C.ink
-      text(k .. ". " .. fitText(x.n, "tiny", 250), 12, y, "tiny", cc); text(tostring(x.s), 12, y, "tiny", cc, "right", 296); y = y + 11
+      if y > 190 then break end
+      text(k .. ". " .. fitText(x.n, "tiny", 250), 12, y, "tiny", cc); text(tostring(x.s), 12, y, "tiny", cc, "right", 296); y = y + 14
     end
   end
   local res = r.res
   local tip = res.noseat > 3 and "rep.tip.seats" or res.full > 3 and "rep.tip.queue" or res.toRival > res.served and "rep.tip.rival" or nil
-  if tip and y < 180 then text(t(tip), 8, math.max(y + 2, 174), "tiny", hex("#6c5233"), "left", 304) end
-  plateBtn(P.upper(t("rep.go")), 90, 206, closeReport, 140, 24)
+  if tip and y < 170 then text(t(tip), 8, math.max(y + 2, 170), "tiny", hex("#6c5233"), "left", 304) end
+  plateBtn(t("rep.go"), 90, 210, closeReport, 140, 26)
 end
 
 -- ---------------------------------------------------------------- the contest
@@ -1222,53 +1227,51 @@ local function drawContestTop()
   end
   rows[#rows + 1] = { t("ct.fee"), "$" .. D.ENTRY_FEE }
   rows[#rows + 1] = { t("ct.rivals"), t("ct.pts", { a = base - 8, b = base + 8 }) }
-  col(C.panel); love.graphics.rectangle("fill", 6, 88, 192, 80)
+  col(C.panel); love.graphics.rectangle("fill", 6, 92, 192, 84)
   for k, r in ipairs(rows) do
-    local y = 91 + (k - 1) * 15
+    local y = 95 + (k - 1) * 16
     text(fitText(r[1], "small", 178 - fw("small", r[2])), 10, y, "small", C.dim); text(r[2], 10, y, "small", C.cream, "right", 184)
   end
-  col(C.panel); love.graphics.rectangle("fill", 202, 88, 192, 120)
-  text(t("ct.hist"), 206, 91, "small", C.gold)
-  if #S.contestLog == 0 then text(t("ct.none"), 206, 107, "tiny", C.dim, "left", 184) end
+  col(C.panel); love.graphics.rectangle("fill", 202, 92, 192, 128)
+  text(t("ct.hist"), 206, 95, "small", C.gold)
+  if #S.contestLog == 0 then text(t("ct.none"), 206, 113, "tiny", C.dim, "left", 184) end
   for k, l in ipairs(S.contestLog) do
-    if k > 4 then break end
-    local y = 106 + (k - 1) * 25
+    if k > 3 then break end
+    local y = 113 + (k - 1) * 34
     text(fitText(t("ct.histrow", { d = l.day, t = t("th." .. l.theme) }), "tiny", 184), 206, y, "tiny", C.cream)
-    text(fitText(l.pizza, "tiny", 110), 206, y + 11, "tiny", C.dim)
-    text(t("ct.place", { n = l.pos }) .. (l.prize > 0 and (" · " .. P.eur(l.prize)) or ""), 206, y + 11, "tiny", C.combo, "right", 184)
+    text(fitText(l.pizza, "tiny", 100), 206, y + 15, "tiny", C.dim)
+    text(t("ct.place", { n = l.pos }) .. (l.prize > 0 and (" · " .. P.eur(l.prize)) or ""), 206, y + 15, "tiny", C.combo, "right", 184)
   end
-  text(t("ct.judge", { d = cd }), 8, 174, "tiny", C.dim, "left", 190)
-  text(l3("ckeys"), 0, 214, "tiny", C.dim, "center", 400)
-  text(l3("nav"), 0, 226, "tiny", C.dim, "center", 400)
+  text(t("ct.judge", { d = cd }), 8, 182, "tiny", C.dim, "left", 190)
+  keys(l3("ckeys"))
 end
 local function drawContestBottom()
   col(hex("#f3ead3")); love.graphics.rectangle("fill", 0, 0, 320, 240)
   text(t("ct.pick"), 8, 4, "small", C.ink)
-  text(fitText(t(S.contestEntry and "ct.swap" or "ct.pay"), "tiny", 304), 8, 19, "tiny", hex("#6c5233"))
-  if #S.menu == 0 then text(t("ct.need"), 8, 60, "body", C.ink, "center", 304); langBtn(); return end
+  text(fitText(t(S.contestEntry and "ct.swap" or "ct.pay"), "tiny", 304), 8, 21, "tiny", hex("#6c5233"))
+  if #S.menu == 0 then text(t("ct.need"), 8, 60, "body", C.ink, "center", 304); return end
   S.csel = math.max(1, math.min(S.csel, #S.menu))
   local th = G.themeFor(G.nextContestDay(S))
-  local RH, N = 30, 6
+  local RH, N = 35, 5
   local first = math.max(1, math.min(S.csel - 2, #S.menu - N + 1))
   for row = 0, N - 1 do
     local k = first + row
     local p = S.menu[k]
     if not p then break end
-    local y = 34 + row * RH
+    local y = 40 + row * RH
     local on, entered = k == S.csel, p.id == S.contestEntry
     col(entered and hex("#e3b34a") or on and hex("#eadcb8") or hex("#f9f3e3")); love.graphics.rectangle("fill", 6, y, 308, RH - 3)
     if on then pxRect(5, y - 1, 310, RH - 1, hex("#4a260f")) end
-    miniPizza(p, 22, y + 13, 24)
+    miniPizza(p, 22, y + 15, 26)
     local sc = P.contestScore(th, p)
-    text(fitText((entered and "> " or "") .. p.name, "small", 170), 40, y + 2, "small", C.ink)
-    text(sc.dq and t("ct.dq", { x = sc.dq }) or t("ct.pre", { n = math.floor(sc.s + .5) }), 40, y + 15, "tiny", sc.dq and hex("#b0381c") or hex("#6c5233"))
+    text(fitText((entered and "> " or "") .. p.name, "small", 260), 42, y + 1, "small", C.ink)
+    text(fitText(sc.dq and t("ct.dq", { x = sc.dq }) or t("ct.pre", { n = math.floor(sc.s + .5) }), "tiny", 260), 42, y + 16, "tiny", sc.dq and hex("#b0381c") or hex("#6c5233"))
     hit(6, y, 308, RH - 3, function() S.csel = k; enterContest(p) end)
   end
-  langBtn()
 end
 
 -- ---------------------------------------------------------------- the shop
-local SHOP_ROWS = { "oven", "team", "hire", "room", "ads", "supplier", "study", "bank", "music", "reset" }
+local SHOP_ROWS = { "oven", "team", "hire", "room", "ads", "supplier", "study", "bank", "reset" }
 local function shopItem(id) for _, it in ipairs(G.SHOP) do if it.id == id then return it end end end
 local function buyItem(it)
   if not it.ok(S) then return end
@@ -1295,7 +1298,6 @@ local function shopAction(id)
   if it then buyItem(it)
   elseif id == "supplier" then setSupplier(S.supplier % 3 + 1)
   elseif id == "study" then runStudy()
-  elseif id == "music" then MUS.setOn(not MUS.on); dirty = true
   elseif id == "room" then openEditor()
   elseif id == "reset" then resetGame() end
 end
@@ -1311,9 +1313,6 @@ local function shopRow(id)   -- name, state, price
     local A = G.roomStats(S)
     return l3("edroom"), t("rm.seats", { n = A.seats }) .. (A.nblocked > 0 and ("  ·  X " .. A.nblocked) or ""), ""
   end
-  if id == "music" then
-    return t("mus.title"), MUS.on and (MUS.title() and t("mus.now", { x = MUS.title() }) or t("mus.waiting")) or t("mus.offlead"), t("mus.v" .. MUS.vol)
-  end
   return t("shop.reset"), "", ""
 end
 local function drawShopTop()
@@ -1322,17 +1321,16 @@ local function drawShopTop()
   text(fitText(t("shop.lead", { m = P.eur(S.money) }), "small", 388), 6, 21, "small", C.dim)
   S.ssel = math.max(1, math.min(S.ssel, #SHOP_ROWS))
   for k, id in ipairs(SHOP_ROWS) do
-    local y = 37 + (k - 1) * 17
+    local y = 39 + (k - 1) * 20
     local on = k == S.ssel
-    col(on and hex("#4a260f") or C.panel); love.graphics.rectangle("fill", 6, y, 388, 15)
-    if on then pxRect(5, y - 1, 390, 17, C.gold) end
+    col(on and hex("#4a260f") or C.panel); love.graphics.rectangle("fill", 6, y, 388, 18)
+    if on then pxRect(5, y - 1, 390, 20, C.gold) end
     local n, l, c = shopRow(id)
-    text(fitText(n, "small", 166), 12, y + 1, "small", id == "reset" and C.bad or C.cream)
-    text(fitText(l, "tiny", 150), 180, y + 2, "tiny", C.dim)
+    text(fitText(n, "small", 160), 12, y + 1, "small", id == "reset" and C.bad or C.cream)
+    text(fitText(l, "tiny", 380 - 176 - fw("small", c) - 8), 176, y + 2, "tiny", C.dim)
     text(c, 12, y + 1, "small", C.gold, "right", 376)
   end
-  text(l3(SHOP_ROWS[S.ssel] == "music" and "mkeys" or "skeys"), 0, 214, "tiny", C.dim, "center", 400)
-  text(l3("nav"), 0, 226, "tiny", C.dim, "center", 400)
+  keys(l3("skeys"))
 end
 local function drawShopBottom()
   col(hex("#f3ead3")); love.graphics.rectangle("fill", 0, 0, 320, 240)
@@ -1343,70 +1341,74 @@ local function drawShopBottom()
   local brown = hex("#6c5233")
   if it then
     text(it.d(), 10, 28, "small", brown, "left", 300)
-    text(it.lvl(S), 10, 70, "small", C.ink)
+    text(it.lvl(S), 10, 74, "small", C.ink)
     local ok = it.ok(S)
-    local lbl = ok and (P.upper(t("shop.buy")) .. "  " .. P.eur(it.cost(S))) or P.upper(t("shop.done"))
-    plateBtn(lbl, 10, 96, function() buyItem(it) end, 150, 24, ok and S.money < it.cost(S))
+    local lbl = ok and (t("shop.buy") .. "  " .. P.eur(it.cost(S))) or t("shop.done")
+    plateBtn(lbl, 10, 98, function() buyItem(it) end, 170, 26, ok and S.money < it.cost(S))
   elseif id == "team" then
-    -- the team, two lines a person: name, role and wage; speed and the second skill (cooking or charm) as n/5
-    local y = 26
+    -- the team, a line a person: name and role, speed and the second skill (cooking or charm) as n/5, wage
+    local y = 28
+    for k, cx in ipairs({ 10, 128, 206 }) do text(l3("stcols")[k], cx, y, "tiny", brown) end; y = y + 17
     for _, p in ipairs(S.staff) do
-      text(fitText(p.n .. " · " .. t("staff." .. p.r) .. " · " .. t("staff.wage", { w = P.eur(p.w) }), "tiny", 230), 10, y, "tiny", C.ink)
-      text(t("staff.sp") .. " " .. p.sp .. "/5 · " .. t("staff.sk." .. p.r) .. " " .. p.sk .. "/5", 10, y + 10, "tiny", brown)
+      text(fitText(p.n .. " · " .. t("staff." .. p.r), "tiny", 128), 10, y + 1, "tiny", C.ink)
+      text(p.sp .. " · " .. p.sk, 142, y + 1, "tiny", C.ink)
+      text((P.eur(p.w):gsub("%.00$", "")), 206, y + 1, "tiny", brown)
       if #G.crew(S, p.r) > 1 then
         local who = p
-        plateBtn(P.upper(t("staff.fire")), 246, y + 2, function() local x = G.letGo(S, who.id); if x then toast(t("ts.fired2", { x = x.n })); dirty = true end end, 64, 16)
+        plateBtn(t("staff.fire"), 236, y, function() local x = G.letGo(S, who.id); if x then toast(t("ts.fired2", { x = x.n })); dirty = true end end, 78, 18)
       end
-      y = y + 22
+      y = y + 21
     end
   elseif id == "hire" then
     local day = S.candDay
     local cands = G.candidates(S)
     if day ~= S.candDay then dirty = true end   -- a new day brought new people
-    text(t("staff.candlead", { c = P.eur(D.HIRE_COST) }), 10, 26, "tiny", brown, "left", 300)
-    local y = 52
+    text(t("staff.candlead", { c = P.eur(D.HIRE_COST) }), 10, 28, "tiny", brown, "left", 300)
+    local y = 92
     if #cands == 0 then text(t("staff.none"), 10, y, "small", C.ink, "left", 300) end
+    for k, cx in ipairs({ 10, 128, 206 }) do text(l3("stcols")[k], cx, y - 17, "tiny", brown) end
     for _, p in ipairs(cands) do
-      text(fitText(p.n .. " · " .. t("staff." .. p.r) .. " · " .. t("staff.wage", { w = P.eur(p.w) }), "tiny", 222), 10, y, "tiny", C.ink)
-      text(t("staff.sp") .. " " .. p.sp .. "/5 · " .. t("staff.sk." .. p.r) .. " " .. p.sk .. "/5", 10, y + 10, "tiny", brown)
+      text(fitText(p.n .. " · " .. t("staff." .. p.r), "tiny", 128), 10, y + 2, "tiny", C.ink)
+      text(p.sp .. " · " .. p.sk, 142, y + 2, "tiny", C.ink)
+      text((P.eur(p.w):gsub("%.00$", "")), 206, y + 2, "tiny", brown)
       local full, who = #G.crew(S, p.r) >= D.MAX_STAFF[p.r], p
-      plateBtn(P.upper(t(full and "staff.full" or "staff.hire")), 238, y + 2, function()
+      plateBtn(t(full and "staff.full" or "staff.hire"), 236, y, function()
         if full then return end
         local x = G.hire(S, who.id); if x then toast(t("ts.hired", { x = x.n })); dirty = true end
-      end, 72, 16, not full and S.money < D.HIRE_COST)
-      y = y + 25
+      end, 78, 20, not full and S.money < D.HIRE_COST)
+      y = y + 23
     end
   elseif id == "bank" then
     local owe = S.loan or 0
-    text(t("bank.lead", { r = (P.lang() == "pt" and "0,5" or "0.5") }), 10, 26, "tiny", brown, "left", 300)
+    text(t("bank.lead", { r = (P.lang() == "pt" and "0,5" or "0.5") }), 10, 28, "tiny", brown, "left", 300)
     local rows = { { t("bank.owe"), P.eur(owe) }, { t("bank.today"), P.eur(owe * D.BANK_RATE) }, { t("bank.limit"), P.eur(D.BANK_MAX) } }
     for k, r in ipairs(rows) do
-      text(r[1], 10, 52 + (k - 1) * 14, "small", C.ink); text(r[2], 10, 52 + (k - 1) * 14, "small", C.ink, "right", 300)
+      text(r[1], 10, 92 + (k - 1) * 16, "small", C.ink); text(r[2], 10, 92 + (k - 1) * 16, "small", C.ink, "right", 300)
     end
     local x = 10
     for _, v in ipairs({ 500, 2000, 5000 }) do
       local amt = v
-      x = plateBtn(P.upper(t("bank.borrow", { x = P.eur(v):gsub("%.00$", "") })), x, 100, function()
+      x = plateBtn(t("bank.borrow", { x = P.eur(v):gsub("%.00$", "") }), x, 150, function()
         if G.borrow(S, amt) then toast(t("bank.got", { x = P.eur(amt):gsub("%.00$", "") })); dirty = true
         else toast(t("bank.max", { x = P.eur(D.BANK_MAX):gsub("%.00$", "") })) end
-      end, 96, 20) + 6
+      end, 96, 24) + 6
     end
     local function pay(v) local x = G.repay(S, v); if x then toast(t("bank.paid", { x = P.eur(x) })); dirty = true end end
-    plateBtn(P.upper(t("bank.repay", { x = "$500" })), 10, 128, function() pay(500) end, 140, 20, owe > 0 and S.money < math.min(500, owe))
-    plateBtn(P.upper(t("bank.all")), 160, 128, function() pay(nil) end, 140, 20, owe > 0 and S.money < owe)
+    plateBtn(t("bank.repay", { x = "$500" }), 10, 182, function() pay(500) end, 146, 24, owe > 0 and S.money < math.min(500, owe))
+    plateBtn(t("bank.all"), 164, 182, function() pay(nil) end, 146, 24, owe > 0 and S.money < owe)
   elseif id == "supplier" then
     text(t("sup.lead"), 10, 28, "tiny", brown, "left", 300)
     for k = 1, 3 do
-      local y = 74 + (k - 1) * 40
+      local y = 92 + (k - 1) * 48
       local sp = D.SUPPLIER[k]
-      plateBtn(P.upper(t("sup." .. k)), 10, y, function() setSupplier(k) end, 130, 30, S.supplier == k)
+      plateBtn(fitText(t("sup." .. k), "tiny", 126), 10, y, function() setSupplier(k) end, 130, 34, S.supplier == k)
       text(k == 1 and t("sup.d1") or t("sup.d", { q = sp.q, m = math.floor((sp.m - 1) * 100 + .5) }), 148, y + 2, "tiny", brown, "left", 162)
     end
   elseif id == "study" then
     text(t("study.lead"), 10, 28, "tiny", brown, "left", 300)
     local done = S.studyWeek == G.weekOf(S.day)
-    plateBtn(done and P.upper(t("study.done")) or (P.upper(t("study.btn")) .. "  " .. P.eur(D.STUDY_COST)), 10, 76, runStudy, 200, 24)
-    local y = 108
+    plateBtn(fitText(done and t("study.done") or (t("study.btn") .. "  " .. P.eur(D.STUDY_COST)), "tiny", 290), 10, 92, runStudy, 300, 24)
+    local y = 124
     for _, x in ipairs(S.tips) do
       for _, line in ipairs(G.tipText(x)) do
         if y > 210 then break end
@@ -1415,19 +1417,13 @@ local function drawShopBottom()
         y = y + #wr * fonts.tiny.f:getHeight() * fonts.tiny.s + 2
       end
     end
-  elseif id == "music" then   -- on / off, next song, the volume
-    text(fitText(MUS.on and (MUS.title() and t("mus.now", { x = MUS.title() }) or t("mus.waiting")) or t("mus.offlead"), "small", 300), 10, 30, "small", brown)
-    plateBtn(P.upper(t(MUS.on and "mus.off" or "mus.on")), 10, 52, function() MUS.setOn(not MUS.on); dirty = true end, 145, 24)
-    plateBtn(P.upper(t("mus.next")), 165, 52, function() MUS.on = true; MUS.play(); dirty = true end, 145, 24)
-    text(t("mus.vol"), 10, 90, "small", C.ink)
-    for v = 1, 5 do
-      local lv = v
-      plateBtn(P.upper(t("mus.v" .. v)), 10 + (v - 1) * 61, 108, function() MUS.setVol(lv); dirty = true end, 57, 22, MUS.vol == v)
-    end
+  elseif id == "room" then
+    local A = G.roomStats(S)
+    text(t("rm.seats", { n = A.seats }) .. (A.nblocked > 0 and ("  ·  X " .. A.nblocked) or ""), 10, 30, "small", brown)
+    plateBtn(l3("edroom"), 10, 56, openEditor, 300, 26)
   else
-    plateBtn(P.upper(isArmed("reset") and t("ts.sure") or t("shop.reset")), 10, 40, resetGame, 300, 24, true)
+    plateBtn(isArmed("reset") and t("ts.sure") or t("shop.reset"), 10, 40, resetGame, 300, 26, true)
   end
-  langBtn()
 end
 
 -- ---------------------------------------------------------------- the city
@@ -1442,7 +1438,7 @@ local city = { sel = nil, z = 1, armed = nil, cam = nil, drag = false }
 local CITY_MINI_W, MINI_X, MINI_Y = 152, 4, 4   -- the navigator (as made by tools/export_3ds_city.js)
 local CITY_MINI_H = math.floor(CITY_MINI_W * D.CITY.LH / D.CITY.LW + .5)
 local MINI_K = CITY_MINI_W / D.CITY.LW
-local CITY_TOP = 18   -- below the header
+local CITY_TOP = 20   -- below the header
 local function cityShown(i) local k = G.lotKind(S, i); return k == "rent" or k == "sale" or k == "rival" or k == "mine" or k == "land" end
 local function cityPick(dx, dy)   -- the nearest building worth seeing in that direction
   local a = CL[city.sel]
@@ -1500,13 +1496,13 @@ local function drawCityTop()
   if not cityImg then cityImg = love.graphics.newImage("gfx/city.png") end
   city.sel = city.sel or S.shops[S.cur].lot
   local z, l = city.z, CL[city.sel]
-  local vw, vh = 400 / z, (240 - CITY_TOP - 22) / z
+  local vw, vh = 400 / z, (240 - CITY_TOP - 18) / z
   local cx = math.max(0, math.min(D.CITY.LW - vw, l.x + l.w / 2 - vw / 2))
   local cy = math.max(0, math.min(D.CITY.LH - vh, l.y + l.h / 2 - vh / 2))
   if vw > D.CITY.LW then cx = (D.CITY.LW - vw) / 2 end
   city.cam = { x = cx, y = cy, w = vw, h = vh }   -- shown as a frame on the navigator
   local function P2(x, y) return math.floor((x - cx) * z), math.floor((y - cy) * z) + CITY_TOP end
-  love.graphics.setScissor(0, CITY_TOP, 400, 240 - CITY_TOP - 22)
+  love.graphics.setScissor(0, CITY_TOP, 400, 240 - CITY_TOP - 18)
   local ix, iy = P2(0, 0)
   col({ 1, 1, 1 }); love.graphics.draw(cityImg, ix, iy, 0, z, z)
   -- signs and pins: to rent / for sale, rivals, your shops (* the one open), the landmarks
@@ -1514,14 +1510,14 @@ local function drawCityTop()
     local k = G.lotKind(S, i)
     local px, py = P2(x.x + x.w / 2, x.y + x.h / 2)
     if k == "rent" or k == "sale" or k == "rival" or k == "mine" or k == "land" then
-      local s2 = k == "land" and P.upper(t("land." .. x.land)) or k == "rent" and t("city.sign.rent") or k == "sale" and t("city.sign.sale")
+      local s2 = k == "land" and P.upper(t("land." .. x.land)) or k == "rent" and P.upper(l3("rent")) or k == "sale" and P.upper(l3("sale"))
         or k == "rival" and t("city.pin.rival") or (t("city.pin.mine") .. (G.lotShop(S, i) == S.cur and " *" or ""))
       local c = hex(D.CITY.KCOL[k] or "#2a1407")
       do
-        local w = fw("tiny", s2) + 6
-        col(hex("#120a04")); love.graphics.rectangle("fill", px - w / 2 - 1, py - 7, w + 2, 13)
-        col(k == "land" and hex("#2a1407", .85) or c); love.graphics.rectangle("fill", px - w / 2, py - 6, w, 11)
-        text(s2, px - w / 2, py - 6, "tiny", k == "land" and C.combo or hex("#ffffff"), "center", w)
+        local w = fw("tiny", s2) + 8
+        col(hex("#120a04")); love.graphics.rectangle("fill", px - w / 2 - 1, py - 9, w + 2, 18)
+        col(k == "land" and hex("#2a1407", .85) or c); love.graphics.rectangle("fill", px - w / 2, py - 8, w, 16)
+        text(s2, px - w / 2, py - 7, "tiny", k == "land" and C.combo or hex("#ffffff"), "center", w)
       end
     end
   end
@@ -1530,8 +1526,7 @@ local function drawCityTop()
   col(C.combo); love.graphics.setLineWidth(1); love.graphics.rectangle("line", x0 + .5, y0 + .5, l.w * z - 1, l.h * z - 1)
   love.graphics.setScissor()
   drawHeader()
-  text(l3("citykeys"), 0, 220, "tiny", C.dim, "center", 400)
-  text(l3("nav"), 0, 230, "tiny", C.dim, "center", 400)
+  keys(l3("citykeys"))
 end
 local function drawCityBottom()
   col(hex("#f3ead3")); love.graphics.rectangle("fill", 0, 0, 320, 240)
@@ -1563,19 +1558,19 @@ local function drawCityBottom()
   local RX, RW = 164, 150
   local title = k == "land" and t("land." .. l.land) or k == "rival" and l.name or k == "mine" and G.shopName(S, own)
     or k == "taken" and t("biz." .. l.biz) or l.addr
-  local chip = t("city.k." .. k)
+  local chip = (k == "rent" or k == "sale") and l3(k) or t("city.k." .. k)   -- short words: the signs and chips are small
   local cw = fw("tiny", chip) + 8
-  col(hex(D.CITY.KCOL[k] or "#7a6a55")); love.graphics.rectangle("fill", RX, 3, cw, 12)
+  col(hex(D.CITY.KCOL[k] or "#7a6a55")); love.graphics.rectangle("fill", RX, 3, cw, 16)
   text(chip, RX, 4, "tiny", hex("#ffffff"), "center", cw)
-  text(t("hood." .. l.hood), RX + cw + 6, 4, "tiny", brown)
+  text(fitText(t("hood." .. l.hood), "tiny", RW - cw - 6), RX + cw + 6, 4, "tiny", brown)
   local F = fonts.tiny
   local function wrapped(str, y, c)   -- a paragraph in the right column; returns the next y
     local _, lines = F.f:getWrap(str, RW / F.s)
     text(str, RX, y, "tiny", c or brown, "left", RW)
     return y + #lines * F.f:getHeight() * F.s + 2
   end
-  local y = wrapped(title, 18, C.ink) + 2
-  local function row(a2, b2) text(a2, RX, y, "tiny", C.ink); text(b2, RX, y, "tiny", C.ink, "right", RW); y = y + 11 end
+  local y = wrapped(title, 22, C.ink) + 2
+  local function row(a2, b2) text(a2, RX, y, "tiny", C.ink); text(b2, RX, y, "tiny", C.ink, "right", RW); y = y + 15 end
   if k == "land" then
     y = wrapped(t("land.d." .. l.land), y)
     if l.land == "square" then y = wrapped(t("city.contest"), y + 2) end
@@ -1594,41 +1589,38 @@ local function drawCityBottom()
   end
   -- who comes in this neighbourhood, under the navigator
   y = MINI_Y + CITY_MINI_H + 6
-  text(t("city.mix"), 10, y, "tiny", C.ink); y = y + 11
+  text(t("city.mix"), 10, y, "tiny", C.ink)
+  text(t("city.yours") .. ": " .. #S.shops, 10, y, "tiny", brown, "right", 300); y = y + 16
   local mix, bx = D.CITY.HOODS[l.hood].mix, 10
   for j, g in ipairs(D.SEG_ORDER) do
     local w = math.floor(mix[j] / 100 * 300 + .5)
     col(hex(D.SEG[g].col)); love.graphics.rectangle("fill", bx, y, w, 8); bx = bx + w
   end
-  y = y + 10
-  local lx = 10
-  for j, g in ipairs(D.SEG_ORDER) do
-    local s2 = t("seg." .. g) .. " " .. mix[j] .. "%"
-    text(s2, lx, y, "tiny", hex(D.SEG[g].col)); lx = lx + fw("tiny", s2) + 8
+  y = y + 11
+  for j, g in ipairs(D.SEG_ORDER) do   -- two by two
+    text(t("seg." .. g) .. " " .. mix[j] .. "%", 10 + ((j - 1) % 2) * 150, y + math.floor((j - 1) / 2) * 14, "tiny", hex(D.SEG[g].col))
   end
-  y = y + 15
+  y = y + 32
   -- what you can do here
   if k == "rent" or k == "sale" then
     local buy = k == "sale"
     local can = G.ownMoney(S) >= D.CITY_CASH
     local lbl = city.armed == i and t("city.sure") or buy and (t("city.bBuy") .. " · " .. P.eur(G.lotCost(l, true)):gsub("%.00$", ""))
       or (t("city.bRent") .. " · " .. P.eur(l.rent):gsub("%.00$", "") .. t("city.perday"))
-    plateBtn(P.upper(lbl), 10, y, function() cityAct(false) end, 300, 20, not can)
-    y = y + 23
+    plateBtn(fitText(lbl, "tiny", 290), 10, y, function() cityAct(false) end, 300, 22, not can)
+    y = y + 25
     local w = l.cond == "works" and P.eur(l.works):gsub("%.00$", "") or "$0"
-    text(can and (buy and t("city.cost.buy", { p = P.eur(l.price):gsub("%.00$", ""), w = w }) or t("city.cost.rent", { w = w, r = P.eur(l.rent):gsub("%.00$", "") }))
-      or t("city.need", { m = P.eur(D.CITY_CASH):gsub("%.00$", "") }), 10, y, "tiny", brown, "left", 300)
+    text(fitText(can and (buy and t("city.cost.buy", { p = P.eur(l.price):gsub("%.00$", ""), w = w }) or t("city.cost.rent", { w = w, r = P.eur(l.rent):gsub("%.00$", "") }))
+      or t("city.need", { m = P.eur(D.CITY_CASH):gsub("%.00$", "") }), "tiny", 300), 10, y, "tiny", brown)
   elseif k == "mine" then
     if own == S.cur then text(t("city.here"), 10, y + 4, "small", hex("#8a5a00"))
-    else plateBtn(P.upper(t("city.go")), 10, y, function() cityAct(false) end, 145, 20) end
+    else plateBtn(t("city.go"), 10, y, function() cityAct(false) end, 145, 22) end
     if #S.shops > 1 then
       local sh = S.shops[own]
       local lbl = city.armed == "c" .. i and t("city.sure") or sh.owned and t("city.sell", { x = P.eur(math.floor(l.price * D.SELL_SHARE + .5)):gsub("%.00$", "") }) or t("city.close")
-      plateBtn(P.upper(fitText(lbl, "tiny", 135)), 165, y, function() cityAct(true) end, 145, 20, true)
+      plateBtn(fitText(lbl, "tiny", 135), 165, y, function() cityAct(true) end, 145, 22, true)
     end
   end
-  text(t("city.yours") .. ": " .. #S.shops, 10, 226, "tiny", brown)
-  langBtn()
 end
 
 
@@ -1671,35 +1663,81 @@ function EDF.edSell()
   else for i, it in ipairs(room.items) do if it == pk then table.remove(room.items, i); EDF.edRefund(RL.ITEMS[it.id].price); break end end end
   ED.pick = nil; EDF.edChanged()
 end
+--[[ Touch: a piece of the room is dragged where it goes and lands when the stylus lifts (the ghost's frame is green
+     where it fits, red where not); a piece taken from the catalogue is placed the same way. Wall pieces go in a slot
+     of the back wall with a tap. ]]
+function EDF.edPoint(x, y) return x * 2, (y + SALA.OY) * 2 end   -- the touch screen shows the room at half size
+function EDF.edTile(id, X, Y, dc, dr)
+  local d = RL.ITEMS[id]
+  if dc then return math.floor(X / 32) - dc, math.floor(Y / 32) - dr end
+  return math.floor(X / 32 - d.w / 2 + .5), math.floor(Y / 32 - d.h / 2 + .5)
+end
+function EDF.edPlace(c, r)   -- puts the taken (or moving) piece at c, r if it fits; true when it did
+  local room, d = G.room(S), RL.ITEMS[ED.tool]
+  if not RL.fits(room, ED.tool, c, r, ED.moving) then toast(l3("ednofit")); return false end
+  local was = G.roomStats(S).nblocked
+  if ED.moving then ED.moving.c, ED.moving.r = c, r; ED.pick = ED.moving
+  elseif EDF.edPay(d.price) then local it = { id = ED.tool, c = c, r = r }; room.items[#room.items + 1] = it; ED.pick = it
+  else return false end
+  EDF.edChanged()
+  local A = G.roomStats(S)
+  if ED.pick and A.blocked[ED.pick] then toast(t("rm.t.noseat"):gsub("%s*%(.-%)", "")) elseif A.nblocked > was then toast(t("rm.w.blocked", { n = A.nblocked }):gsub("%s*%(.-%)", "")) end
+  return true
+end
 function EDF.edTouch(x, y)
-  local room, X, Y = G.room(S), x * 2, (y + SALA.OY) * 2   -- the touch screen shows the room at half size, its top 16 px cut
+  local room, X, Y = G.room(S), EDF.edPoint(x, y)
   local T = 32
-  if ED.tool then
+  if ED.tool and RL.ITEMS[ED.tool].cat == "wall" then
     local d = RL.ITEMS[ED.tool]
-    if d.cat == "wall" then
-      if Y < 2 * T and X < 12 * T then
-        local slot = math.floor(X / 64) + 1
-        if room.walls[slot] ~= ED.tool and EDF.edPay(d.price) then
-          if room.walls[slot] then EDF.edRefund(RL.ITEMS[room.walls[slot]].price) end
-          room.walls[slot] = ED.tool; ED.tool = nil; ED.pick = { wall = slot }; EDF.edChanged()
-        end
-      else toast(l3("ednofit")) end
-      return
-    end
-    local c, r = math.floor(X / T - d.w / 2 + .5), math.floor(Y / T - d.h / 2 + .5)
-    ED.ghost = { c = c, r = r }
-    if not RL.fits(room, ED.tool, c, r, ED.moving) then toast(l3("ednofit")); return end
-    local was = G.roomStats(S).nblocked
-    if ED.moving then ED.moving.c, ED.moving.r = c, r; ED.pick = ED.moving
-    elseif EDF.edPay(d.price) then local it = { id = ED.tool, c = c, r = r }; room.items[#room.items + 1] = it; ED.pick = it
-    else return end
-    ED.tool, ED.moving, ED.ghost = nil, nil, nil; EDF.edChanged()
-    local A = G.roomStats(S)
-    if ED.pick and A.blocked[ED.pick] then toast(t("rm.t.noseat"):gsub("%s*%(.-%)", "")) elseif A.nblocked > was then toast(t("rm.w.blocked", { n = A.nblocked }):gsub("%s*%(.-%)", "")) end
+    if Y < 2 * T and X < 12 * T then
+      local slot = math.floor(X / 64) + 1
+      if room.walls[slot] ~= ED.tool and EDF.edPay(d.price) then
+        if room.walls[slot] then EDF.edRefund(RL.ITEMS[room.walls[slot]].price) end
+        room.walls[slot] = ED.tool; ED.tool = nil; ED.pick = { wall = slot }; EDF.edChanged()
+      end
+    else toast(l3("ednofit")) end
+    return
+  end
+  if ED.tool then   -- a piece from the catalogue (or one being moved with Y): it follows the stylus until it lifts
+    local c, r = EDF.edTile(ED.tool, X, Y)
+    ED.ghost, ED.drag = { c = c, r = r }, { new = true }
     return
   end
   if Y < 2 * T and X < 12 * T then local slot = math.floor(X / 64) + 1; ED.pick = room.walls[slot] and { wall = slot } or nil; return end
-  ED.pick = RL.hit(room, X, Y)
+  local it = RL.hit(room, X, Y)
+  ED.pick = it
+  if it then   -- held: it moves with the stylus
+    ED.drag = { it = it, dc = math.floor(X / T) - it.c, dr = math.floor(Y / T) - it.r, c0 = it.c, r0 = it.r }
+    ED.ghost = { c = it.c, r = it.r }
+  end
+end
+function EDF.edMove(x, y)
+  local dg = ED.drag; if not dg then return end
+  local X, Y = EDF.edPoint(x, y)
+  if dg.new then local c, r = EDF.edTile(ED.tool, X, Y); ED.ghost = { c = c, r = r }; return end
+  local c, r = EDF.edTile(dg.it.id, X, Y, dg.dc, dg.dr)
+  if c ~= ED.ghost.c or r ~= ED.ghost.r then
+    ED.ghost = { c = c, r = r }
+    dg.moved = true
+    dg.it.c, dg.it.r = c, r; idleScene = nil   -- drawn where the stylus is
+  end
+end
+function EDF.edUp()
+  local dg = ED.drag; if not dg then return end
+  ED.drag = nil
+  if dg.new then
+    if EDF.edPlace(ED.ghost.c, ED.ghost.r) then ED.tool, ED.moving = nil, nil end
+    ED.ghost = nil
+    return
+  end
+  local it = dg.it
+  local c, r = it.c, it.r
+  it.c, it.r = dg.c0, dg.r0; idleScene = nil
+  ED.ghost = nil
+  if not dg.moved or (c == dg.c0 and r == dg.r0) then return end
+  ED.tool, ED.moving = it.id, it
+  EDF.edPlace(c, r)
+  ED.tool, ED.moving = nil, nil
 end
 function EDF.edButton(b)
   local n = #EDF.edEntries(EDF.TABS[ED.tab])
@@ -1714,34 +1752,33 @@ end
 function EDF.drawEditorTop()
   col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
   drawHeader()
-  text(t("rm.title"), 6, 21, "small", C.gold)
   local x = 6
   for i, k in ipairs(EDF.TABS) do   -- the tabs
     local s = t("rm.tab." .. k)
-    text(s, x, 37, "tiny", i == ED.tab and C.gold or C.dim)
-    if i == ED.tab then col(C.gold); love.graphics.rectangle("fill", x, 47, fw("tiny", s), 1) end
+    text(s, x, 23, "tiny", i == ED.tab and C.gold or C.dim)
+    if i == ED.tab then col(C.gold); love.graphics.rectangle("fill", x, 38, fw("tiny", s), 1) end
     x = x + fw("tiny", s) + 10
   end
   local list, room = EDF.edEntries(EDF.TABS[ED.tab]), G.room(S)
-  local top = math.max(0, math.min(ED.sel - 5, #list - 9))
-  for i = top + 1, math.min(#list, top + 9) do   -- the list: name, style, price
-    local e, y = list[i], 52 + (i - top - 1) * 16
+  local top = math.max(0, math.min(ED.sel - 4, #list - 8))
+  for i = top + 1, math.min(#list, top + 8) do   -- the list: name, style, price
+    local e, y = list[i], 43 + (i - top - 1) * 19
     local mine = (e.kind == "floor" and room.floor == e.id) or (e.kind == "walls" and room.wall == e.id) or (e.d.strip and room.lights) or ED.tool == e.id
-    col(i == ED.sel and hex("#4a260f") or C.panel); love.graphics.rectangle("fill", 4, y, 252, 14)
-    if i == ED.sel then pxRect(3, y - 1, 254, 16, C.gold) end
-    text(fitText((mine and "> " or "") .. e.name, "tiny", 150), 8, y + 2, "tiny", mine and C.gold or C.cream)
-    text(t("rm.st." .. e.d.style), 160, y + 2, "tiny", C.dim)
-    text(P.eur(e.d.price):gsub("%.00$", ""), 8, y + 2, "tiny", S.money < e.d.price and C.bad or C.gold, "right", 244)
+    col(i == ED.sel and hex("#4a260f") or C.panel); love.graphics.rectangle("fill", 4, y, 252, 17)
+    if i == ED.sel then pxRect(3, y - 1, 254, 19, C.gold) end
+    text(fitText((mine and "> " or "") .. e.name, "tiny", 140), 8, y + 1, "tiny", mine and C.gold or C.cream)
+    text(fitText(t("rm.st." .. e.d.style), "tiny", 60), 150, y + 1, "tiny", C.dim)
+    text((P.eur(e.d.price):gsub("%.00$", "")), 8, y + 1, "tiny", S.money < e.d.price and C.bad or C.gold, "right", 244)
   end
   local A = G.roomStats(S)   -- on the right: seats and the atmosphere for each group
-  text(t("rm.seats", { n = A.seats }), 266, 54, "small", C.cream)
-  if A.nblocked > 0 then text("X " .. A.nblocked, 266, 70, "small", C.bad) end
-  text(fitText(t("rm.atm"), "tiny", 130), 266, 90, "tiny", C.dim)
+  text(t("rm.seats", { n = A.seats }), 266, 44, "small", C.cream)
+  if A.nblocked > 0 then text("X " .. A.nblocked, 266, 62, "small", C.bad) end
+  text(fitText(t("rm.atm"), "tiny", 130), 266, 82, "tiny", C.dim)
   for i, k in ipairs(D.SEG_ORDER) do
-    local y = 104 + (i - 1) * 20
+    local y = 100 + (i - 1) * 24
     text(fitText(t("seg." .. k), "tiny", 128), 266, y, "tiny", C.cream)
-    col(hex("#120a04")); love.graphics.rectangle("fill", 266, y + 10, 124, 5)
-    col(hex(D.SEG[k].col)); love.graphics.rectangle("fill", 266, y + 10, 124 * A.atm[k] / 100, 5)
+    col(hex("#120a04")); love.graphics.rectangle("fill", 266, y + 15, 124, 5)
+    col(hex(D.SEG[k].col)); love.graphics.rectangle("fill", 266, y + 15, 124 * A.atm[k] / 100, 5)
   end
   local line
   if ED.tool then line = l3("edplace")
@@ -1749,9 +1786,8 @@ function EDF.drawEditorTop()
     local id = ED.pick.wall and room.walls[ED.pick.wall] or ED.pick.id
     line = t("rm.i." .. id) .. ":  " .. l3("edpick"):gsub("{x}", P.eur(math.floor(RL.ITEMS[id].price * .5 + .5)))
   else line = l3("edhint") end
-  text(fitText(line, "tiny", 390), 0, 200, "tiny", C.combo, "center", 400)
-  text(l3("edkeys"), 0, 214, "tiny", C.dim, "center", 400)
-  text(l3("nav"), 0, 226, "tiny", C.dim, "center", 400)
+  text(fitText(line, "tiny", 390), 0, 207, "tiny", C.combo, "center", 400)
+  keys(l3("edkeys"))
 end
 function EDF.drawEditorBottom()
   if not idleScene then idleScene = SALA.scene(S, G) end
@@ -1767,15 +1803,72 @@ function EDF.drawEditorBottom()
     end
   end
   if ED.tool and RL.ITEMS[ED.tool].cat == "wall" then for i = 0, 5 do box(i * 2, 0, 2, 2, hex("#ffd34a", .8)) end end
-  if ED.ghost and ED.tool then local d = RL.ITEMS[ED.tool]; box(ED.ghost.c, ED.ghost.r, d.w, d.h, RL.fits(room, ED.tool, ED.ghost.c, ED.ghost.r, ED.moving) and C.good or C.bad) end
-  if ED.pick then
+  local gid = ED.tool or (ED.drag and ED.drag.it and ED.drag.it.id)
+  if ED.ghost and gid then
+    local d = RL.ITEMS[gid]
+    box(ED.ghost.c, ED.ghost.r, d.w, d.h, RL.fits(room, gid, ED.ghost.c, ED.ghost.r, ED.moving or (ED.drag and ED.drag.it)) and C.good or C.bad)
+  end
+  if ED.pick and not ED.drag then
     if ED.pick.wall then box((ED.pick.wall - 1) * 2, 0, 2, 2, C.gold)
     else local d = RL.ITEMS[ED.pick.id]; box(ED.pick.c, ED.pick.r, d.w, d.h, C.gold) end
   end
 end
+-- ---------------------------------------------------------------- Options (START): language, music, quit
+local OPT = { rows = { "lang", "music", "vol", "next", "quit" } }
+function OPT.value(id)
+  if id == "lang" then return P.lang() == "pt" and "Português" or "English" end
+  if id == "music" then return l3(MUS.on and "on" or "off") end
+  if id == "vol" then return t("mus.v" .. MUS.vol) end
+  if id == "next" then return MUS.on and MUS.title() or "" end
+  return ""
+end
+function OPT.name(id)
+  return id == "lang" and t("lang.title") or id == "music" and t("mus.title") or id == "vol" and t("mus.vol")
+    or id == "next" and t("mus.next") or l3("quit")
+end
+function OPT.act(id, step)
+  if id == "lang" then setLang(P.lang() == "pt" and "en" or "pt"); dirty = true
+  elseif id == "music" then MUS.setOn(not MUS.on); dirty = true
+  elseif id == "vol" then MUS.setVol(math.max(1, math.min(5, MUS.vol + (step or 1)))); dirty = true
+  elseif id == "next" then MUS.on = true; MUS.play(); dirty = true
+  elseif id == "quit" then save(); love.event.quit() end
+end
+function OPT.button(b)
+  if b == "dpup" then OPT.sel = math.max(1, OPT.sel - 1)
+  elseif b == "dpdown" then OPT.sel = math.min(#OPT.rows, OPT.sel + 1)
+  elseif b == "dpleft" or b == "dpright" then local id = OPT.rows[OPT.sel]; if id ~= "quit" and id ~= "next" then OPT.act(id, b == "dpleft" and -1 or 1) end
+  elseif b == "a" then OPT.act(OPT.rows[OPT.sel])
+  elseif b == "b" or b == "start" then OPT.open = false end
+end
+function OPT.drawTop()
+  col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
+  col(C.panel); love.graphics.rectangle("fill", 0, 0, 400, 20)
+  text(t("opt.title"), 8, 2, "body", C.gold)
+  text("Pizza Magna " .. (D.VERSION or "?"), 6, 4, "tiny", C.dim, "right", 388)   -- the build, for bug reports
+  for k, id in ipairs(OPT.rows) do
+    local y = 30 + (k - 1) * 30
+    local on = k == OPT.sel
+    col(on and hex("#4a260f") or C.panel); love.graphics.rectangle("fill", 20, y, 360, 24)
+    if on then pxRect(19, y - 1, 362, 26, C.gold) end
+    text(OPT.name(id), 30, y + 4, "body", id == "quit" and C.bad or C.cream)
+    local v = OPT.value(id)
+    if v ~= "" then text(fitText((on and id ~= "next" and "‹ " .. v .. " ›" or v), "small", 190), 30, y + 6, "small", C.gold, "right", 340) end
+  end
+  text(l3("okeys"), 0, 223, "tiny", C.dim, "center", 400)
+end
+function OPT.drawBottom()
+  col(hex("#f3ead3")); love.graphics.rectangle("fill", 0, 0, 320, 240)
+  for k, id in ipairs(OPT.rows) do
+    local kk = k
+    plateBtn(OPT.name(id) .. (OPT.value(id) ~= "" and id ~= "next" and ":  " .. OPT.value(id) or ""), 20, 14 + (k - 1) * 36, function() OPT.sel = kk; OPT.act(id) end, 280, 28, id == "quit")
+  end
+  plateBtn(l3("back"), 110, 200, function() OPT.open = false end, 100, 26)
+end
+
 drawBottom = function()
   hits = {}
-  if ED then EDF.drawEditorBottom()
+  if OPT.open then OPT.drawBottom()
+  elseif ED then EDF.drawEditorBottom()
   elseif report then drawReportBottom()
   elseif S.tab == "menu" then drawMenuBottom()
   elseif S.tab == "day" then drawDayBottom()
@@ -1785,7 +1878,8 @@ drawBottom = function()
   else drawKitchenBottom() end
 end
 drawTopScreen = function()
-  if ED then EDF.drawEditorTop()
+  if OPT.open then OPT.drawTop()
+  elseif ED then EDF.drawEditorTop()
   elseif report then drawReportTop()
   elseif S.tab == "menu" then drawMenuTop()
   elseif S.tab == "day" and histOn and not anim then drawHistTop()
@@ -1802,6 +1896,7 @@ local drag = nil
 local function benchPoint(x, y) return (x - PCX) / PR, (y - PCY) / PR end
 local function touchDown(x, y)
   if renaming and not CONSOLE then finishRename(renameBuf) end   -- PC: a tap elsewhere keeps what was typed
+  if OPT.open then for k = #hits, 1, -1 do local h = hits[k]; if x >= h.x and x < h.x + h.w and y >= h.y and y < h.y + h.h then h.fn(); return end end; return end
   if S.tab == "city" and not report and inMini(x, y) then city.drag = true; cityTouch(x, y); return end
   if ED and S.tab == "shop" then EDF.edTouch(x, y); return end
   for k = #hits, 1, -1 do
@@ -1809,27 +1904,25 @@ local function touchDown(x, y)
     if x >= h.x and x < h.x + h.w and y >= h.y and y < h.y + h.h then h.fn(); return end
   end
   if S.tab ~= "kitchen" then return end
-  for _, b in ipairs(BOWLS) do
-    if x >= b.x - 6 and x <= b.x + BOWL_W + 6 and y - OY >= b.y - 4 and y - OY <= b.y + BOWL_H + 16 then setCut(b.g); return end
-  end
+  if KP.touch(x, y) then return end
   local px, py = benchPoint(x, y)
   if math.sqrt(px * px + py * py) > 1 then return end
   drag = { x = 9, y = 9 }
   if addPiece(px, py) then drag = { x = px, y = py } end
 end
 local function touchMove(x, y)
+  if ED and S.tab == "shop" then EDF.edMove(x, y); return end
   if city.drag then if inMini(x, y) then cityTouch(x, y) end; return end
   if not drag then return end
   local px, py = benchPoint(x, y)
   if math.sqrt((px - drag.x) ^ 2 + (py - drag.y) ^ 2) > .2 and addPiece(px, py) then drag = { x = px, y = py } end
 end
-local function touchUp() drag = nil; city.drag = false end
+local function touchUp() drag = nil; city.drag = false; if ED and S.tab == "shop" then EDF.edUp() end end
 
 local held = {}
 local function navButton(b)   -- outside the Kitchen: L/R and SELECT go through the screens, START quits
   if b == "leftshoulder" then goTab(-1)
-  elseif b == "rightshoulder" or b == "back" then goTab(1)
-  elseif b == "start" then save(); love.event.quit() end
+  elseif b == "rightshoulder" or b == "back" then goTab(1) end
 end
 local function otherButton(b)
   if report then if b == "a" then closeReport() end; return end
@@ -1859,8 +1952,6 @@ local function otherButton(b)
     if b == "dpup" then S.ssel = math.max(1, S.ssel - 1); armed = nil
     elseif b == "dpdown" then S.ssel = math.min(#SHOP_ROWS, S.ssel + 1); armed = nil
     elseif b == "a" then shopAction(SHOP_ROWS[S.ssel])
-    elseif SHOP_ROWS[S.ssel] == "music" and (b == "dpleft" or b == "dpright") then MUS.setVol(MUS.vol + (b == "dpleft" and -1 or 1)); dirty = true
-    elseif SHOP_ROWS[S.ssel] == "music" and b == "x" then MUS.on = true; MUS.play(); dirty = true
     else navButton(b) end
   end
 end
@@ -1875,21 +1966,19 @@ local function menuButton(b)
   else navButton(b) end
 end
 local function button(b)
-  if ED and S.tab == "shop" and b ~= "start" then EDF.edButton(b); return end
+  if OPT.open then OPT.button(b); return end
+  if b == "start" then OPT.open, OPT.sel = true, 1; return end
+  if ED and S.tab == "shop" then EDF.edButton(b); return end
   if report or S.tab == "day" or S.tab == "contest" or S.tab == "shop" or S.tab == "city" then otherButton(b); return end
   if S.tab == "menu" then menuButton(b); return end
-  if b == "dpleft" then pickTopping(-1)
-  elseif b == "dpright" then pickTopping(1)
-  elseif b == "leftshoulder" then pickCat(-1)
-  elseif b == "rightshoulder" then pickCat(1)
-  elseif b == "dpup" then S.dough = cycle(D.DOUGH_ORDER, S.dough, 1); changed()
-  elseif b == "dpdown" then S.sauce = cycle(D.SAUCE_ORDER, S.sauce, 1); changed()
+  if b == "dpleft" or b == "dpright" or b == "dpup" or b == "dpdown" then KP.button(b)
+  elseif b == "leftshoulder" then goTab(-1)
+  elseif b == "rightshoulder" then goTab(1)
   elseif b == "a" then setCut(1 - curCut())
   elseif b == "x" then rotatePiece()
   elseif b == "b" then undo()
   elseif b == "y" then clear()
-  elseif b == "back" then goTab(1)
-  elseif b == "start" then save(); love.event.quit() end
+  elseif b == "back" then goTab(1) end
 end
 local REPEAT = { dpleft = true, dpright = true, dpup = true, dpdown = true }
 local function press(b) button(b); if REPEAT[b] then held[b] = .35 end end
@@ -1931,7 +2020,7 @@ function love.mousereleased(_, _, _, istouch) if not CONSOLE and not istouch the
      loading, the screen shows which step it was (a crash dump alone doesn't say). ]]
 local BOOT = {}
 -- fonts first: the system font is one 3 MB block of memory, easier to find before the textures are in
-BOOT[#BOOT + 1] = { "fonts", function() fonts.tiny, fonts.small, fonts.body, fonts.big = mkFont(9), mkFont(11), mkFont(14), mkFont(26) end }
+BOOT[#BOOT + 1] = { "fonts", function() for _, k in ipairs({ "tiny", "small", "body", "big" }) do fonts[k] = mkFont(k) end end }
 for i = 1, A.pages do
   BOOT[#BOOT + 1] = { "texture " .. i .. "/" .. A.pages, function() pages[i] = love.graphics.newImage("gfx/atlas" .. i .. ".png") end }
 end
@@ -1958,7 +2047,7 @@ end
 local function drawBoot()
   love.graphics.clear(0.1, 0.05, 0.02)
   love.graphics.setColor(1, 1, 1)
-  love.graphics.print("Pizza Magna", 10, 10)
+  love.graphics.print("Pizza Magna " .. (D.VERSION or ""), 10, 10)
   love.graphics.print("Loading: " .. BOOT[bootStep][1] .. " (" .. bootStep .. "/" .. #BOOT .. ")", 10, 30)
 end
 
@@ -1976,7 +2065,7 @@ function love.update(dt)
   if armed then armed.time = armed.time - dt; if armed.time <= 0 then armed = nil end end
   if anim then updateDay(dt) end
   MUS.update(dt)
-  if dirty then saveTimer = saveTimer + dt; if saveTimer > 1 then save(); saveTimer = 0 end end
+  if dirty then saveTimer = saveTimer + dt; if saveTimer > (saveFailed and 10 or 1) then save(); saveTimer = 0 end end
 end
 
 function love.draw(screen)
@@ -1994,3 +2083,14 @@ function love.draw(screen)
 end
 
 function love.quit() if dirty then save() end end
+
+-- a Lua error is written to erro.txt in the save folder (next to save.txt) before LÖVE shows it, so it can be sent
+local function logged(f)
+  if not f then return nil end
+  return function(...)
+    local a, n = { ... }, select("#", ...)
+    local ok, err = xpcall(function() return f((table.unpack or unpack)(a, 1, n)) end, debug.traceback)
+    if not ok then pcall(love.filesystem.write, "erro.txt", "Pizza Magna " .. tostring(D.VERSION) .. "\n" .. tostring(err)); error(err, 0) end
+  end
+end
+for _, k in ipairs({ "update", "draw", "gamepadpressed", "gamepadreleased", "touchpressed", "touchmoved", "touchreleased", "keypressed", "mousepressed" }) do love[k] = logged(love[k]) end
