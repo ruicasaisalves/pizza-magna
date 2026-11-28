@@ -31,7 +31,7 @@ return {
   { id = "nebbia", title = "Nebbia sul Porto", lofi = true, calm = false, xmas = false, secs = 92 },
   { id = "jingle", title = "Jingle Bells (Pierpont)", lofi = false, calm = false, xmas = true, secs = 77.4 },
   { id = "deck", title = "Deck the Halls (traditional)", lofi = false, calm = false, xmas = true, secs = 58.8 },
-  { id = "wewish", title = "We Wish You a Merry Christmas (traditional)", lofi = true, calm = false, xmas = true, secs = 51.6 },
+  { id = "wewish", title = "We Wish You a Merry Christmas (traditional)", lofi = true, calm = true, xmas = true, secs = 82.2 },
   { id = "silentnight", title = "Silent Night (Gruber)", lofi = true, calm = true, xmas = true, secs = 66.1 },
   { id = "neve", title = "Neve sulla Pizzeria", lofi = true, calm = false, xmas = true, secs = 90.2 },
 }
