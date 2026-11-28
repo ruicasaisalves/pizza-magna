@@ -123,18 +123,41 @@ local function spawn(a, e, S, DS)
 end
 
 -- one step of the day (step() in index.html); c: the counters the top screen shows
+--[[ At closing, whoever is still waiting for a pizza (in the queue, on the way to a seat or seated) gets it in a box
+     and walks out with it: served all the same, as simulateDay() counted them (toGo() in index.html). ]]
+local WAITER_CARRY, ROOM_HURRY = 4, 2.5   -- pizzas a waiter takes on one trip; the most the room hurries (as index.html)
+local function toGo(a, p, eur, colors)
+  a.cnt.served = a.cnt.served + 1; a.cnt.rev = a.cnt.rev + (p.e.price or 0)
+  bubble(a, p.x + 16, p.y - 44, "+" .. eur(p.e.price or 0), p.e.out == "happy" and colors.good or colors.combo)
+  local fk = M.faceOf(p); a.faces[fk] = a.faces[fk] + 1
+  if p.seat then p.seat.occ = nil; p.seat = nil end
+  local sc = a.sc
+  for k = #sc.jobs, 1, -1 do if sc.jobs[k] == p then table.remove(sc.jobs, k) end end
+  p.box = true; p.st = "exit"
+  for _, w in ipairs(sc.waiters) do   -- a waiter on the way with that pizza goes on to the next table, or home
+    for k = #(w.load or {}), 1, -1 do if w.load[k] == p then table.remove(w.load, k) end end
+    if w.job == p then
+      if w.phase == "go" and w.load[1] then
+        w.job = table.remove(w.load, 1); w.path = bfs(tileOf(w), { w.job.seat.s.cx, w.job.seat.s.cy }); table.remove(w.path)
+      else w.job = nil; w.carry = false; w.load = {}; w.path = bfs(tileOf(w), w.home) end
+    end
+  end
+  p.path = bfs(tileOf(p), { R.DOOR[1], R.STREET_ROW })
+  p.path[#p.path + 1] = { x = math.random() < .5 and -T or RW + T, y = R.STREET_ROW * T }
+end
+
 function M.step(a, dt, S, DS, eur, colors)
   a.t = a.t + dt
   local sc, ev = a.sc, a.res.events
+  -- the room keeps up with the simulated day: with many customers inside still waiting for their pizza, those inside
+  -- walk and eat a little faster (up to ROOM_HURRY), so fewer are left at closing
+  local inside = 0
+  for _, p in ipairs(sc.people) do if p.st == "queue" or p.st == "toSeat" or p.st == "wait" then inside = inside + 1 end end
+  local hurry = 1 + math.min(ROOM_HURRY - 1, math.max(0, inside - 2) * .15)
   while ev[a.idx] and ev[a.idx].t * DS <= a.t do spawn(a, ev[a.idx], S, DS); a.idx = a.idx + 1 end
   local qi, Q = 0, (#sc.queue > 0 and sc.queue or { R.DOOR_IN })
   for _, p in ipairs(sc.people) do
-    if p.st == "queue" and a.t >= DS then   -- closed: still in the queue, they take the pizza to go (served all the same)
-      a.cnt.served = a.cnt.served + 1; a.cnt.rev = a.cnt.rev + (p.e.price or 0)
-      bubble(a, p.x + 16, p.y - 44, "+" .. eur(p.e.price or 0), p.e.out == "happy" and colors.good or colors.combo)
-      local fk = M.faceOf(p); a.faces[fk] = a.faces[fk] + 1
-      p.st = "exit"; p.path = bfs(tileOf(p), { R.DOOR[1], R.STREET_ROW })
-      p.path[#p.path + 1] = { x = math.random() < .5 and -T or RW + T, y = R.STREET_ROW * T }
+    if p.st == "queue" and a.t >= DS then toGo(a, p, eur, colors)   -- closed: a pizza to go
     elseif p.st == "queue" then
       local seat
       for _, s in ipairs(sc.seats) do if not s.occ then seat = s; break end end
@@ -142,7 +165,7 @@ function M.step(a, dt, S, DS, eur, colors)
       else
         local spot = Q[math.min(qi, #Q - 1) + 1]; qi = qi + 1
         if not p.spot or p.spot[1] ~= spot[1] or p.spot[2] ~= spot[2] then p.spot = spot; p.path = bfs(tileOf(p), spot) end
-        moveAlong(p, dt, p.v)
+        moveAlong(p, dt, p.v * hurry)
       end
     end
   end
@@ -161,11 +184,12 @@ function M.step(a, dt, S, DS, eur, colors)
         end
       end
     elseif st == "toSeat" then
-      if moveAlong(p, dt, p.v) then p.st = "wait"; p.dir = p.seat.s.d; sc.jobs[#sc.jobs + 1] = p end
+      if a.t >= DS then toGo(a, p, eur, colors)
+      elseif moveAlong(p, dt, p.v * hurry) then p.st = "wait"; p.dir = p.seat.s.d; sc.jobs[#sc.jobs + 1] = p end
     elseif st == "wait" then
-      if p.served or a.t >= DS then p.served = true; p.st = "eat"; p.timer = 2.6 end   -- closed: every pizza still owed goes out at once
+      if p.served then p.st = "eat"; p.timer = 2.6 elseif a.t >= DS then toGo(a, p, eur, colors) end
     elseif st == "eat" then
-      p.timer = p.timer - dt * (a.t >= DS and 3 or 1)   -- after closing the last customers eat faster (AFTER_EAT in index.html)
+      p.timer = p.timer - dt * (a.t >= DS and 3 or hurry)   -- after closing the last customers eat faster (AFTER_EAT in index.html)
       if p.timer <= 0 then
         a.cnt.served = a.cnt.served + 1; a.cnt.rev = a.cnt.rev + (p.e.price or 0)
         local h = p.e.out == "happy"
@@ -182,23 +206,27 @@ function M.step(a, dt, S, DS, eur, colors)
   for k = #sc.people, 1, -1 do if sc.people[k].gone then table.remove(sc.people, k) end end
   if a.t >= DS then for k = #sc.jobs, 1, -1 do if sc.jobs[k].served then table.remove(sc.jobs, k) end end end
   for _, w in ipairs(sc.waiters) do
-    if sc.jobs[1] and (not w.job or w.phase == "back") then w.job = table.remove(sc.jobs, 1); w.phase = "pick"; w.path = bfs(tileOf(w), R.PICK) end
+    if sc.jobs[1] and (not w.job or w.phase == "back") then w.job = table.remove(sc.jobs, 1); w.load = {}; w.phase = "pick"; w.path = bfs(tileOf(w), R.PICK) end
     if not w.job then w.walking = false; if not w.path[1] then w.dir = "down" end
     else
       if (w.handoff or 0) > 0 then w.handoff = w.handoff - dt end
       if (w.pause or 0) > 0 then w.pause = w.pause - dt
-      elseif moveAlong(w, dt, 164 * w.spd * (1 + math.min(1.2, #sc.jobs * .15))) then   -- they hurry when tables are waiting
+      elseif moveAlong(w, dt, 164 * w.spd * math.max(hurry, 1 + math.min(1.2, #sc.jobs * .15))) then   -- they hurry when tables are waiting
         local s = w.job.seat.s
         if w.phase == "pick" then
           w.carry = true; w.phase = "go"; w.dir = "up"; w.pause = .25
+          w.load = {}; while sc.jobs[1] and #w.load < WAITER_CARRY - 1 do w.load[#w.load + 1] = table.remove(sc.jobs, 1) end   -- up to WAITER_CARRY pizzas a trip
           w.path = bfs(R.PICK, { s.cx, s.cy }); table.remove(w.path)   -- to the tile next to the seat
         elseif w.phase == "go" then
-          w.job.served = true; w.carry = false; w.phase = "back"
+          w.job.served = true
           local tc = tileOf(w)
           local dx, dy = s.cx - tc[1], s.cy - tc[2]
           w.hdir = math.abs(dx) > math.abs(dy) and (dx > 0 and "right" or "left") or (dy > 0 and "down" or "up")
           w.handoff = R.PILOT_HANDOFF; w.pause = R.PILOT_HANDOFF; w.walking = false   -- face the customer
-          w.path = bfs(tc, w.home)
+          while w.load[1] and w.load[1].served do table.remove(w.load, 1) end
+          if w.load[1] then   -- on to the next table
+            w.job = table.remove(w.load, 1); w.path = bfs(tc, { w.job.seat.s.cx, w.job.seat.s.cy }); table.remove(w.path)
+          else w.carry = false; w.phase = "back"; w.path = bfs(tc, w.home) end
         else w.job = nil; w.dir = "down" end
       end
     end
@@ -349,6 +377,14 @@ function M.draw(a, sc, S)
         local n = p.look % #R.people_q.customers + 1
         foot(R.people_q.customers[n].walk, "customers/" .. string.format("%02d", n) .. "/walk", DIRS[p.dir], p.walking and 1 + math.floor(p.ph) % 4 or 0, p.x, p.y)
       end)
+      if p.box then   -- a pizza to go, held in front (drawBox() in index.html, at half size)
+        add(p.y + T + .1, function()
+          local x, y = hx(p.x + 4), hy(p.y + 4)
+          love.graphics.setColor(74 / 255, 46 / 255, 22 / 255); love.graphics.rectangle("fill", x, y, 12, 5)
+          love.graphics.setColor(232 / 255, 196 / 255, 138 / 255); love.graphics.rectangle("fill", x + 1, y + 1, 10, 3)
+          love.graphics.setColor(200 / 255, 56 / 255, 42 / 255); love.graphics.rectangle("fill", x + 5, y + 2, 2, 1)
+        end)
+      end
     end
   end
   table.sort(L, function(u, v) return u.z < v.z end)

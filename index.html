@@ -977,7 +977,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.05d';
+const VERSION='0.05e';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -1900,18 +1900,20 @@ function moveAlong(o,dt,v){
 }
 function step(dt){
   anim.t+=dt;const ev=anim.res.events,map=anim.map;
+  // the room keeps up with the simulated day: with many customers inside still waiting for their pizza, those inside
+  // walk and eat a little faster (up to ROOM_HURRY), so few are left at closing
+  const inside=anim.people.reduce((n,p)=>n+(p.st==='queue'||p.st==='toSeat'||p.st==='wait'?1:0),0);
+  const hurry=1+Math.min(ROOM_HURRY-1,Math.max(0,inside-2)*.15);
   while(anim.next<ev.length&&ev[anim.next].t*DAY_SECONDS<=anim.t){spawn(ev[anim.next]);anim.next++}
   let qi=0;
   for(const p of anim.people){
     if(p.st!=='queue')continue;
-    if(anim.t>=DAY_SECONDS){   // closed: whoever is still in the queue takes the pizza to go (served all the same), so the room empties at walking pace
-      anim.cnt.served++;anim.cnt.rev+=p.e.price;bubble(p.x+16,p.y-44,'+'+eur(p.e.price),p.e.out==='happy'?'#8cff73':'#ffd36a');
-      p.st='exit';p.path=[...toPx(bfs(map,tileOf(p),[DOOR[0],STREET_ROW])),{x:Math.random()<.5?-T:RW+T,y:STREET_ROW*T}];continue}
+    if(anim.t>=DAY_SECONDS){toGo(p);continue}
     const s=anim.seats.find(s=>!s.occ);
     if(s){s.occ=p;p.seat=s;p.st='toSeat';p.path=toPx(bfs(map,tileOf(p),[s.cx,s.cy]));continue}
     const Q=map.queue.length?map.queue:[DOOR_IN],spot=Q[Math.min(qi++,Q.length-1)];
     if(!p.spot||p.spot[0]!==spot[0]||p.spot[1]!==spot[1]){p.spot=spot;p.path=toPx(bfs(map,tileOf(p),spot))}
-    moveAlong(p,dt,p.v);
+    moveAlong(p,dt,p.v*hurry);
   }
   for(const p of anim.people){
     switch(p.st){
@@ -1921,9 +1923,9 @@ function step(dt){
           else{p.st='queue';p.spot=null}
         }else{if(p.e.target==='rival'){anim.cnt.rival++;if(Math.random()<.5)bubble(RW-60,p.y-36,'→ RIVAL','#ffb04a')}p.gone=true}
       }break;
-      case 'toSeat':if(moveAlong(p,dt,p.v)){p.st='wait';p.dir=p.seat.face;anim.jobs.push(p)}break;
-      case 'wait':if(p.served||anim.t>=DAY_SECONDS){p.served=true;p.st='eat';p.timer=2.6}break;   // closed: the kitchen sends out every pizza still owed at once
-      case 'eat':p.timer-=dt*(anim.t>=DAY_SECONDS?AFTER_EAT:1);if(p.timer<=0){
+      case 'toSeat':if(anim.t>=DAY_SECONDS){toGo(p);break}if(moveAlong(p,dt,p.v*hurry)){p.st='wait';p.dir=p.seat.face;anim.jobs.push(p)}break;
+      case 'wait':if(p.served){p.st='eat';p.timer=2.6}else if(anim.t>=DAY_SECONDS)toGo(p);break;
+      case 'eat':p.timer-=dt*(anim.t>=DAY_SECONDS?AFTER_EAT:hurry);if(p.timer<=0){
         anim.cnt.served++;anim.cnt.rev+=p.e.price;const h=p.e.out==='happy';bubble(p.x+16,p.y-44,'+'+eur(p.e.price)+(h?' ★':''),h?'#8cff73':'#ffd36a');
         const s=p.seat;s.occ=null;p.st='exit';p.path=[...toPx(bfs(map,[s.cx,s.cy],[DOOR[0],STREET_ROW])),{x:Math.random()<.5?-T:RW+T,y:STREET_ROW*T}];
       }break;
@@ -1933,16 +1935,18 @@ function step(dt){
   anim.people=anim.people.filter(p=>!p.gone);
   for(const w of anim.waiters){
     if(anim.t>=DAY_SECONDS)anim.jobs=anim.jobs.filter(j=>!j.served);   // closed: those pizzas went out on their own
-    if(anim.jobs.length&&(!w.job||w.phase==='back')){w.job=anim.jobs.shift();w.phase='pick';w.path=toPx(bfs(map,tileOf(w),PICK))}
+    if(anim.jobs.length&&(!w.job||w.phase==='back')){w.job=anim.jobs.shift();w.load=[];w.phase='pick';w.path=toPx(bfs(map,tileOf(w),PICK))}
     if(!w.job){w.walking=false;if(w.dir!=='down'&&!w.path.length)w.dir='down';continue}
     if(w.handoff>0)w.handoff-=dt;
     if(w.pause>0){w.pause-=dt;continue}
-    if(moveAlong(w,dt,164*w.spd*(1+Math.min(1.2,anim.jobs.length*.15)))){   // they hurry when tables are waiting: up to 2.2x with 8 or more
+    if(moveAlong(w,dt,164*w.spd*Math.max(hurry,1+Math.min(1.2,anim.jobs.length*.15)))){   // they hurry when tables are waiting: up to 2.2x with 8 or more
       const s=w.job.seat;
-      if(w.phase==='pick'){w.carry=true;w.phase='go';w.dir='up';w.pause=.25;w.path=toPx(bfs(map,PICK,[s.cx,s.cy]).slice(0,-1))}
-      else if(w.phase==='go'){w.job.served=true;w.carry=false;w.phase='back';
+      if(w.phase==='pick'){w.carry=true;w.phase='go';w.dir='up';w.pause=.25;w.load=anim.jobs.splice(0,WAITER_CARRY-1);w.path=toPx(bfs(map,PICK,[s.cx,s.cy]).slice(0,-1))}   // up to WAITER_CARRY pizzas a trip
+      else if(w.phase==='go'){w.job.served=true;
         if(w.pilot){const [tc,tr]=tileOf(w),dx=s.cx-tc,dy=s.cy-tr;w.hdir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');w.handoff=w.pause=PILOT_HANDOFF;w.walking=false}   // dev pilot: face the customer
-        w.path=toPx(bfs(map,tileOf(w),w.home))}
+        while(w.load.length&&w.load[0].served)w.load.shift();   // after closing a pizza may have gone out on its own
+        if(w.load.length){const n=w.load.shift();w.job=n;w.path=toPx(bfs(map,tileOf(w),[n.seat.cx,n.seat.cy]).slice(0,-1))}   // on to the next table
+        else{w.carry=false;w.phase='back';w.path=toPx(bfs(map,tileOf(w),w.home))}}
       else{w.job=null;w.dir='down'}
     }
   }
@@ -1954,6 +1958,25 @@ function step(dt){
   if(closing&&!anim.people.length&&anim.dusk>=1)anim.done=true;
 }
 const AFTER_EAT=3,AFTER_CLOCK=.25;   // after closing: the last customers eat this much faster; the clock runs at this pace
+const WAITER_CARRY=4,ROOM_HURRY=2.5;
+/* At closing, whoever is still waiting for a pizza (in the queue, on the way to a seat or seated) gets it in a box and
+   walks out with it: served all the same, as simulateDay() counted them; the room can't walk as fast as the day. */
+function toGo(p){
+  anim.cnt.served++;anim.cnt.rev+=p.e.price;bubble(p.x+16,p.y-44,'+'+eur(p.e.price),p.e.out==='happy'?'#8cff73':'#ffd36a');
+  if(p.seat){p.seat.occ=null;p.seat=null}
+  anim.jobs=anim.jobs.filter(j=>j!==p);p.box=true;p.st='exit';
+  for(const w of anim.waiters){   // a waiter on the way with that pizza goes on to the next table, or home
+    if(w.load)w.load=w.load.filter(j=>j!==p);
+    if(w.job!==p)continue;
+    if(w.phase==='go'&&w.load.length){w.job=w.load.shift();w.path=toPx(bfs(anim.map,tileOf(w),[w.job.seat.cx,w.job.seat.cy]).slice(0,-1))}
+    else{w.job=null;w.carry=false;w.load=[];w.path=toPx(bfs(anim.map,tileOf(w),w.home))}}
+  p.path=[...toPx(bfs(anim.map,tileOf(p),[DOOR[0],STREET_ROW])),{x:Math.random()<.5?-T:RW+T,y:STREET_ROW*T}];
+}
+function drawBox(c,p){   // a pizza box held in front, 20x6
+  const x=Math.round(p.x)+6,y=Math.round(p.y)+6-bobOf(p);
+  c.fillStyle='#6b4a2a';c.fillRect(x,y,20,6);c.fillStyle='#d9b27a';c.fillRect(x+1,y+1,18,4);c.fillStyle='#f0d29c';c.fillRect(x+1,y+1,18,1);
+  c.fillStyle='#c8382a';c.fillRect(x+8,y+2,4,2);
+}   // pizzas a waiter takes on one trip, table after table, so the room keeps up with the simulated day
 function bubble(x,y,text,col){anim.bubbles.push({x,y,text,col,life:1.6})}
 function loop(ts){
   if(!anim)return;
@@ -2120,6 +2143,7 @@ function drawRoom(){
   for(const w of sc.waiters){const wim=w.pilot&&castSheet(w.pilot);if(wim){L.push({z:w.y+T,draw:()=>drawPilotWaiter(c,w,wim)});continue}   // dev pilot: its own sheet, the pizza in its hands
     staff(w,'waiter');if(w.carry)add(w.y+T+.1,rspr('pizza'),Math.round(w.x)+4,Math.round(w.y)+2-bobOf(w))}   // held in both hands, in front
   if(anim)for(const p of anim.people){if(p.st==='wait'||p.st==='eat')continue;
+    if(p.box)L.push({z:p.y+T+.1,draw:()=>drawBox(c,p)});   // a pizza to go
     const psrc=castCustomer(p,'walk'),pim=castSheet(psrc);if(pim){L.push({z:p.y+T,draw:()=>drawPilotWalker(c,p,pim,psrc)});continue}   // dev pilot
     person(p,`w${(p.rlook||0)%21}_${p.dir}_${p.walking?[1,0,2,0][Math.floor(p.ph)%4]:0}`)}   // a guest's sheet not decoded yet: an atlas look for now   // standing or walking; seated ones are drawn at their table
   for(const q of rugs)c.drawImage(q.img,q.x,q.y);
