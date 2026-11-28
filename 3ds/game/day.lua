@@ -357,7 +357,8 @@ function G.shopDay(S, res, day, watched)
   local top, topN = "", 0
   for _, p in ipairs(S.menu) do local n = res.sales[p.id] or 0; if n > topN then top, topN = p.name, n end end
   S.hist[#S.hist + 1] = { d = day, n = res.served, N = res.N, rv = res.toRival, p = profit, v = res.revenue, r = S.rep, top = top, topN = topN,
-    f = { res.happy, res.meh or 0, (res.sad or 0) + res.full + res.noseat + res.nostock } }   -- how they left: happy, neutral, unhappy
+    f = { res.happy, res.meh or 0, (res.sad or 0) + res.full + res.noseat + res.nostock },   -- how they left: happy, neutral, unhappy
+    g = G.segOut(res) }   -- each customer group: { left happy, served }
   while #S.hist > D.HIST_DAYS do table.remove(S.hist, 1) end
   S.ads = false
   local nw = {}
@@ -391,10 +392,68 @@ function G.otherShopsDay(S, day)
   return out
 end
 
+--[[ Each day's history keeps, for each customer group (SEG_ORDER), { left happy, served } (segOut). Every
+     MONTH_DAYS days a month closes: monthSummary() sums each shop's last days into S.months (MONTHS_KEPT kept), shown
+     before the day's report and in the sales history (X). segStars(): stars by customer group, just to read (as
+     segOut(), segStars() and monthSummary() in index.html). ]]
+G.MONTH_DAYS, G.MONTHS_KEPT = 28, 12
+function G.segOut(res)
+  local o, idx = {}, {}
+  for i, g in ipairs(D.SEG_ORDER) do o[i] = { 0, 0 }; idx[g] = i end
+  for _, e in ipairs(res.events or {}) do
+    local i = idx[e.seg]
+    if i and e.target == "ours" and (e.out == "happy" or e.out == "meh" or e.out == "bad") then
+      o[i][2] = o[i][2] + 1; if e.out == "happy" then o[i][1] = o[i][1] + 1 end
+    end
+  end
+  return o
+end
+function G.segStars(days, rep)
+  local sum, H, N = {}, 0, 0
+  for i = 1, #D.SEG_ORDER do sum[i] = { 0, 0 } end
+  for _, x in ipairs(days) do for i, v in ipairs(x.g or {}) do sum[i][1] = sum[i][1] + v[1]; sum[i][2] = sum[i][2] + v[2]; H = H + v[1]; N = N + v[2] end end
+  local out = {}
+  for i = 1, #D.SEG_ORDER do
+    if sum[i][2] >= 5 and N > 0 then out[i] = math.floor(clamp(rep + 2 * (sum[i][1] / sum[i][2] - H / N), 0, 5) * 10 + .5) / 10 else out[i] = false end
+  end
+  return out
+end
+function G.monthSummary(S, day)
+  local a, shops = day - G.MONTH_DAYS + 1, {}
+  for i = 1, math.max(1, #S.shops) do
+    local H = i == S.cur and S.hist or (S.shops[i] and S.shops[i].data and S.shops[i].data.hist) or {}
+    local days, before = {}, nil
+    for _, x in ipairs(H) do if x.d >= a and x.d <= day then days[#days + 1] = x elseif x.d < a then before = x end end
+    if days[1] then
+      local m = { name = G.shopName(S, i), p = {}, served = 0, N = 0, v = 0, profit = 0, f = { 0, 0, 0 } }
+      local by = {}
+      for _, x in ipairs(days) do
+        m.p[#m.p + 1] = { x.d, x.p }
+        m.served, m.N, m.v, m.profit = m.served + x.n, m.N + x.N, m.v + x.v, m.profit + x.p
+        for k = 1, 3 do m.f[k] = m.f[k] + (x.f and x.f[k] or 0) end
+        if x.top and x.top ~= "" then by[x.top] = (by[x.top] or 0) + (x.topN or 0) end
+      end
+      m.v, m.profit = r2(m.v), r2(m.profit)
+      for nm, n in pairs(by) do if not m.top or n > m.topN then m.top, m.topN = nm, n end end
+      m.r0, m.r1 = before and before.r or days[1].r, days[#days].r
+      m.sg = G.segStars(days, m.r1)
+      shops[#shops + 1] = m
+    end
+  end
+  return { m = math.floor(day / G.MONTH_DAYS), a = a, b = day, shops = shops }
+end
+
 function G.finishDay(S, res)
   local day = S.day
   local own = G.shopDay(S, res, day, true)
   local others = G.otherShopsDay(S, day)
+  local month
+  if day % G.MONTH_DAYS == 0 then
+    month = G.monthSummary(S, day)
+    S.months = S.months or {}
+    S.months[#S.months + 1] = month
+    while #S.months > G.MONTHS_KEPT do table.remove(S.months, 1) end
+  end
   local contest
   if day % 5 == 0 then if S.contestEntry then contest = G.resolveContest(S) end; S.contestEntry = nil end
   local interest = r2((S.loan or 0) * D.BANK_RATE)   -- the bank's interest, every day
@@ -419,7 +478,7 @@ function G.finishDay(S, res)
   local goal = false
   if D.GOAL_ON and not S.goalDone and S.money >= D.GOAL_MONEY and S.rep >= D.GOAL_REP then S.goalDone = true; goal = true end
   return { res = res, profit = own.profit, sal = own.sal, rent = own.rent, repBefore = own.repBefore, repAfter = own.repAfter, contest = contest,
-    quotes = quotes, day = day, goal = goal, interest = interest, others = others }
+    quotes = quotes, day = day, goal = goal, interest = interest, others = others, month = month }
 end
 
 --[[ The City (city.js, exported to D.CITY): with CITY_CASH of your own money (cash minus what you owe) rent a lot

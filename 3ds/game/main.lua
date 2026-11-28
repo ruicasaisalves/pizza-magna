@@ -24,7 +24,7 @@ local L3 = {
          quit = "Save and quit", startopt = "START options", rent = "Rent", sale = "Sale", on = "On", off = "Off", back = "Back", okeys = "✚ choose   A change   B back",
          dkeys = "A open the doors", drun = "✚ speed   B pause   A skip to closing", rkeys = "A continue",
          ckeys = "✚ pizza   A enter it", skeys = "✚ choose   A buy or choose   touch: hire, bank", stcols = { "Name", "Speed · skill", "Wage" },
-         hkeys = "Y sales history", hback = "Y back to the day",
+         hkeys = "Y sales history", hback = "X months   Y back to the day", mback = "X days   Y back to the day",
          citykeys = "✚ move   A rent, buy, go   Y close, sell   X zoom",
          edkeys = "L/R tab   ✚ choose   A take or buy   B back", edplace = "Drag it into the room (B: cancel)",
          edpick = "Drag to move   X sell (+{x})   B done", edhint = "Touch a piece in the room, drag it to move it", ednofit = "It doesn't fit there.",
@@ -36,7 +36,7 @@ local L3 = {
          quit = "Gravar e sair", startopt = "START opções", rent = "Arrenda", sale = "Venda", on = "Ligada", off = "Desligada", back = "Voltar", okeys = "✚ escolher   A mudar   B voltar",
          dkeys = "A abrir portas", drun = "✚ velocidade   B pausa   A saltar para o fecho", rkeys = "A continuar",
          ckeys = "✚ pizza   A inscrever", skeys = "✚ escolher   A comprar ou escolher   toque: contratar, banco", stcols = { "Nome", "Rapid. · arte", "Salário" },
-         hkeys = "Y histórico de vendas", hback = "Y voltar ao dia",
+         hkeys = "Y histórico de vendas", hback = "X meses   Y voltar ao dia", mback = "X dias   Y voltar ao dia",
          citykeys = "✚ mover   A arrendar, comprar, ir   Y fechar, vender   X zoom",
          edkeys = "L/R separador   ✚ escolher   A pegar ou comprar   B voltar", edplace = "Arrasta-o para a sala (B: cancelar)",
          edpick = "Arrasta para mudar   X vender (+{x})   B pronto", edhint = "Toca numa peça da sala e arrasta-a para a mudar", ednofit = "Não cabe aí.",
@@ -64,6 +64,15 @@ local function toast(s)   -- a new message cuts the one on screen short, so a "p
   toasts[#toasts + 1] = { s = s, time = 3 }
 end
 local an                     -- analysis of the pizza on the bench (recomputed on every change)
+--[[ MO: the month (G.monthSummary in day.lua): its page before the day's report every MONTH_DAYS days, the months in
+     the sales history (X), the stars by customer group; and how a day's groups are saved (packG). ]]
+local MO = { view = false }
+function MO.packG(g) if not g then return "" end; local o = {}; for i, x in ipairs(g) do o[i] = x[1] .. ":" .. x[2] end; return table.concat(o, ",") end
+function MO.unpackG(sx)
+  if not sx or sx == "" then return nil end
+  local o = {}; for h, n in sx:gmatch("(%d+):(%d+)") do o[#o + 1] = { tonumber(h), tonumber(n) } end
+  return o[1] and o or nil
+end
 
 -- save.txt: one "key=value" a line; each menu pizza is a "pizza=" line of tab-separated fields
 -- the shops on one "shops=" line, as a Lua table literal (the parked ones carry their data; pieces packed)
@@ -139,8 +148,9 @@ local function save()
     for _, x in ipairs(l[2]) do lines[#lines + 1] = l[1] .. "=" .. table.concat({ x.id, x.n, x.r, x.sp, x.sk, x.w, x.v }, "\t") end
   end
   for _, h in ipairs(S.hist) do
-    lines[#lines + 1] = "hist=" .. table.concat({ h.d, h.n, h.N, h.rv, string.format("%.2f", h.p), string.format("%.2f", h.v), string.format("%.2f", h.r), (h.top or ""):gsub("[\t\n]", " "), h.topN or 0, h.f and h.f[1] or "", h.f and h.f[2] or "", h.f and h.f[3] or "" }, "\t")
+    lines[#lines + 1] = "hist=" .. table.concat({ h.d, h.n, h.N, h.rv, string.format("%.2f", h.p), string.format("%.2f", h.v), string.format("%.2f", h.r), (h.top or ""):gsub("[\t\n]", " "), h.topN or 0, h.f and h.f[1] or "", h.f and h.f[2] or "", h.f and h.f[3] or "", MO.packG(h.g) }, "\t")
   end
+  lines[#lines + 1] = "months=" .. ser(S.months or {})
   for _, c in ipairs(S.contestLog) do lines[#lines + 1] = "ctlog=" .. table.concat({ c.day, c.theme, c.pizza, c.pos, c.prize }, "\t") end
   for _, x in ipairs(S.tips) do lines[#lines + 1] = "tip=" .. table.concat({ x.day, x.seg, x.ing, x.combo or "" }, "\t") end
   for _, p in ipairs(S.menu) do
@@ -179,7 +189,7 @@ local function load()
       local f = fields(val)
       local n = function(i) return tonumber(f[i]) or 0 end
       hist[#hist + 1] = { d = n(1), n = n(2), N = n(3), rv = n(4), p = n(5), v = n(6), r = n(7), top = f[8] or "", topN = n(9),
-        f = (f[10] or "") ~= "" and { n(10), n(11), n(12) } or nil }   -- how they left (days before the faces have none)
+        f = (f[10] or "") ~= "" and { n(10), n(11), n(12) } or nil, g = MO.unpackG(f[13]) }   -- how they left (days before the faces have none); by group
     elseif k == "tip" then
       local f = fields(val)
       if D.SEG[f[2]] and D.ING[f[3]] then tips[#tips + 1] = { day = tonumber(f[1]) or 1, seg = f[2], ing = f[3], combo = f[4] ~= "" and f[4] or nil } end
@@ -192,6 +202,7 @@ local function load()
         menu[#menu + 1] = { id = f[1], price = tonumber(f[2]) or 9, dough = f[3], sauce = f[4], name = f[5], pieces = pieces }
       end
     elseif k == "shops" then v.shops = readShops(val)
+    elseif k == "months" then local fn = (loadstring or load)("return " .. val); local ok, m = pcall(fn or error); v.months = ok and type(m) == "table" and m or nil
     elseif k then v[k] = val end
   end
   if v.menu then S.menu = menu end   -- saves from before the Menu get the starter pizzas
@@ -208,6 +219,7 @@ local function load()
     if #people.staff > 0 then S.staff = people.staff
     else local n = tonumber(v.cooks) or 1; S.staff = G.startStaff(S, n, math.ceil(n * 2 / 3)) end
     S.cands, S.candDay, S.hist = people.cand, tonumber(v.candday), hist
+    S.months = v.months or {}
     -- the shops (saves from before the City: one shop on the first lot)
     S.shops = type(v.shops) == "table" and #v.shops > 0 and v.shops or { { lot = MINE_LOT } }
     if v.room then local f = (loadstring or load)("return " .. v.room); local ok, room = pcall(f or error); S.room = ok and room or nil end
@@ -259,7 +271,7 @@ end
 -- the restaurant at the start of a game (freshState() in index.html)
 local function freshGame()
   S.day, S.money, S.rep, S.ovens, S.ads, S.supplier, S.loan = 1, 1000, 1, 1, false, 1, 0
-  S.staff, S.cands, S.candDay, S.hist = {}, {}, nil, {}
+  S.staff, S.cands, S.candDay, S.hist, S.months = {}, {}, nil, {}, {}
   S.staff = G.startStaff(S, 1, 1)   -- one pizzaiolo and one waiter
   S.shops, S.cur = { { lot = MINE_LOT } }, 1
   S.rival = { name = "Pizza Rápida", q = 52, price = 7, promo = false }
@@ -973,6 +985,84 @@ local function drawHistTop()
   keys(l3("hback"))
 end
 
+local function starStr(v) local s = string.format("%.1f", v); return (P.lang() == "pt" and s:gsub("%.", ",") or s) .. "*" end
+function MO.stars(sg, x, y, w)   -- stars by customer group, two by two
+  for i, g in ipairs(D.SEG_ORDER) do
+    local cx, cy = x + ((i - 1) % 2) * (w / 2), y + math.floor((i - 1) / 2) * 16
+    col(hex(D.SEG[g].col)); love.graphics.rectangle("fill", cx, cy + 4, 8, 8)
+    text(fitText(t("seg." .. g), "tiny", w / 2 - 52) .. "  " .. (sg and sg[i] and starStr(sg[i]) or t("sg.few")), cx + 11, cy, "tiny", C.cream)
+  end
+end
+function MO.top(M, fresh)   -- the month's total and each shop
+  col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
+  drawHeader()
+  local tot = 0; for _, x in ipairs(M.shops) do tot = tot + x.profit end
+  text(t(fresh and "mo.closed" or "mo.title", { m = M.m }), 8, 22, "body", C.gold)
+  text(t("mo.days", { a = M.a, b = M.b }), 8, 25, "small", C.dim, "right", 384)
+  text(t("mo.total") .. ": " .. P.eur(tot), 8, 42, "body", tot >= 0 and C.good or C.bad)
+  local y = 64
+  for k, x in ipairs(M.shops) do
+    if k > 3 then break end
+    col(C.panel); love.graphics.rectangle("fill", 4, y, 392, 46)
+    if #M.shops > 1 then text(fitText(x.name, "small", 240), 10, y + 2, "small", C.gold) end
+    text(P.eur(x.profit), 10, y + 2, "small", x.profit >= 0 and C.good or C.bad, "right", 380)
+    text(t("mo.served") .. " " .. x.served .. "/" .. x.N .. "   " .. t("mo.takings") .. " " .. P.eur(x.v), 10, y + 17, "tiny", C.cream)
+    text(fitText(t("mo.best") .. ": " .. (x.top and (x.top .. " ×" .. x.topN) or "—"), "tiny", 230), 10, y + 31, "tiny", C.dim)
+    text(t("mo.rep") .. " " .. starStr(x.r0) .. " -> " .. starStr(x.r1), 10, y + 31, "tiny", C.gold, "right", 380)
+    y = y + 50
+  end
+end
+function MO.bottom(M)   -- the first shop's profit by day, how they left and the stars by group
+  col(C.bg); love.graphics.rectangle("fill", 0, 0, 320, 240)
+  local x = M.shops[1]; if not x then return end
+  text(t("hist.chart"), 8, 4, "tiny", C.dim)
+  local mx = 1; for _, d in ipairs(x.p) do mx = math.max(mx, math.abs(d[2])) end
+  local bw, y0, hh = math.floor(304 / G.MONTH_DAYS), 76, 54
+  col(C.dim, .5); love.graphics.rectangle("fill", 8, y0, 304, 1)
+  for k, d in ipairs(x.p) do
+    local h = math.floor(math.abs(d[2]) / mx * hh + .5)
+    col(d[2] >= 0 and C.good or C.bad); love.graphics.rectangle("fill", 8 + (k - 1) * bw, d[2] >= 0 and y0 - h or y0 + 1, bw - 2, h)
+  end
+  local F = math.max(1, x.f[1] + x.f[2] + x.f[3])
+  local fx = 8
+  text(t("face.title"), 8, 92, "tiny", C.dim)
+  for k, key in ipairs({ "good", "meh", "bad" }) do
+    local w = math.floor(304 * x.f[k] / F + .5)
+    col(key == "good" and C.good or key == "meh" and hex("#ffd34a") or C.bad); love.graphics.rectangle("fill", fx, 110, w, 8); fx = fx + w
+  end
+  text(t("sg.title"), 8, 128, "tiny", C.dim)
+  MO.stars(x.sg, 8, 146, 304)
+  plateBtn(t("rep.go"), 90, 206, function() if report then report.mseen = true end end, 140, 26)
+end
+function MO.histTop()   -- Sales history › months, the newest first
+  col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
+  drawHeader()
+  text(t("hist.vmonths"), 8, 22, "small", C.gold)
+  local M = S.months or {}
+  if #M == 0 then text(t("mo.none", { d = math.ceil(S.day / G.MONTH_DAYS) * G.MONTH_DAYS }), 8, 44, "small", C.cream, "left", 384)
+  else
+    local y = 42
+    for k = #M, math.max(1, #M - 3), -1 do
+      local m = M[k]
+      local tot, served, r1 = 0, 0, 0
+      for _, x in ipairs(m.shops) do tot = tot + x.profit; served = served + x.served; r1 = x.r1 end
+      col(C.panel); love.graphics.rectangle("fill", 4, y, 392, 34)
+      text(t("mo.title", { m = m.m }) .. "  ·  " .. t("mo.days", { a = m.a, b = m.b }), 10, y + 2, "small", C.cream)
+      text(P.eur(r2(tot)), 10, y + 2, "small", tot >= 0 and C.good or C.bad, "right", 380)
+      text(t("mo.served") .. " " .. served .. "   " .. t("mo.rep") .. " " .. starStr(r1), 10, y + 18, "tiny", C.dim)
+      y = y + 38
+    end
+  end
+  keys(l3("mback"))
+end
+function MO.histBottom()   -- the stars by customer group over the last two weeks
+  col(C.bg); love.graphics.rectangle("fill", 0, 0, 320, 240)
+  local days = {}; for k = math.max(1, #S.hist - 13), #S.hist do days[#days + 1] = S.hist[k] end
+  text(t("sg.title"), 8, 6, "small", C.gold)
+  text(t("sg.lead"), 8, 26, "tiny", C.dim, "left", 304)
+  MO.stars(G.segStars(days, S.rep), 8, 170, 304)
+end
+
 -- the day: the dining room on the top screen (sala.lua, 320 wide, centred), with the clock and the takings on the
 -- left and how customers left on the right; the LCD, the news and the buttons on the touch screen
 local function drawDayTop()
@@ -1076,6 +1166,7 @@ end
 
 -- the close of the day
 local function drawReportTop()
+  if report.month and not report.mseen then MO.top(report.month, true); keys(l3("rkeys")); return end
   col(C.bg); love.graphics.rectangle("fill", 0, 0, 400, 240)
   drawHeader()
   local r, res = report, report.res
@@ -1125,11 +1216,13 @@ local function drawReportTop()
   keys(l3("rkeys"))
 end
 local function closeReport()
+  if report and report.month and not report.mseen then report.mseen = true; return end   -- the month first, then the day
   if report and report.res and S.over then report = { over = true }; return end
   report = nil
   if S.over then S.over = false; freshGame(); starterMenu(); S.found = {}; freshDraft(); syncWorld(); S.tab = "kitchen" end
 end
 local function drawReportBottom()
+  if report.month and not report.mseen then MO.bottom(report.month); return end
   col(hex("#f3ead3")); love.graphics.rectangle("fill", 0, 0, 320, 240)
   local r = report
   if r.over then
@@ -1871,6 +1964,7 @@ drawBottom = function()
   elseif ED then EDF.drawEditorBottom()
   elseif report then drawReportBottom()
   elseif S.tab == "menu" then drawMenuBottom()
+  elseif S.tab == "day" and histOn and MO.view and not anim then MO.histBottom()
   elseif S.tab == "day" then drawDayBottom()
   elseif S.tab == "contest" then drawContestBottom()
   elseif S.tab == "shop" then drawShopBottom()
@@ -1882,7 +1976,7 @@ drawTopScreen = function()
   elseif ED then EDF.drawEditorTop()
   elseif report then drawReportTop()
   elseif S.tab == "menu" then drawMenuTop()
-  elseif S.tab == "day" and histOn and not anim then drawHistTop()
+  elseif S.tab == "day" and histOn and not anim then if MO.view then MO.histTop() else drawHistTop() end
   elseif S.tab == "day" then drawDayTop()
   elseif S.tab == "contest" then drawContestTop()
   elseif S.tab == "shop" then drawShopTop()
@@ -1933,7 +2027,8 @@ local function otherButton(b)
       elseif b == "dpleft" then anim.speed = math.max(1, anim.speed / 2); anim.paused = false
       elseif b == "dpright" then anim.speed = math.min(4, anim.speed * 2); anim.paused = false end
     elseif b == "a" then startDay()
-    elseif b == "y" then histOn = not histOn
+    elseif b == "y" then histOn = not histOn; MO.view = false
+    elseif b == "x" and histOn then MO.view = not MO.view
     else navButton(b) end
   elseif S.tab == "contest" then
     if b == "dpup" then S.csel = math.max(1, S.csel - 1)
