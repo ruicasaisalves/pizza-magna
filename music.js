@@ -267,16 +267,18 @@ const MUSIC = (() => {
         bass: 'F2 - C3 - F2 - C3 - | F2 - C3 - F2 - C3 - | C3 - G2 - C3 - G2 - | F2 - C3 - F2 - C3 - | F2 - C3 - F2 - C3 - | F2 - C3 - F2 - C3 - | C3 - G2 - C3 - G2 - | F2 - C3 - F2 - C3 - | C3 - G2 - C3 - G2 - | F2 - C3 - F2 - C3 - | C3 - G2 - C3 - G2 - | C3 - G2 - C3 - G2 - | F2 - C3 - F2 - C3 - | F2 - C3 - F2 - C3 - | Bb2 - F2 - Bb2 - F2 - | F2 - C3 - F2 - C3 -',
         harm: '. . F3+A3+C4 - . . F3+A3+C4 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . E3+G3+Bb3 - . . E3+G3+Bb3 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . E3+G3+Bb3 - . . E3+G3+Bb3 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . E3+G3+Bb3 - . . E3+G3+Bb3 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . E3+G3+Bb3 - . . E3+G3+Bb3 - | . . E3+G3+Bb3 - . . E3+G3+Bb3 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . F3+A3+C4 - . . F3+A3+C4 - | . . F3+Bb3+D4 - . . F3+Bb3+D4 - | . . F3+A3+C4 - . . F3+A3+C4 -' },
       drums: 'k . h h s . h .' },
-    { id: 'wewish', title: 'We Wish You a Merry Christmas (traditional)', xmas: true, bpm: 300, beat: 6, loops: 3, trem: false, parts: 'AB',
+    { id: 'wewish', title: 'We Wish You a Merry Christmas (traditional)', xmas: true, lofi: true, tone: 'round', bpm: 240, beat: 6, loops: 2, trem: false, parts: 'AB',   // as a lo-fi jazz waltz: seventh and ninth chords, a walking bass, brushes
       A: {
         lead: '. . . . D4 - | G4 - G4 A4 G4 F#4 | E4 - E4 - E4 - | A4 - A4 B4 A4 G4 | F#4 - D4 - D4 - | B4 - B4 C5 B4 A4 | G4 - E4 - D4 D4 | E4 - A4 - F#4 - | G4 - - - D4 -',
-        bass: 'D2 - . . . . | G2 - . . . . | C3 - . . . . | A2 - . . . . | D2 - . . . . | B1 - . . . . | E2 - . . . . | C3 - . D2 - . | G2 - . . . .',
-        harm: '. . F#3+A3+D4 - F#3+A3+D4 - | . . G3+B3+D4 - G3+B3+D4 - | . . G3+C4+E4 - G3+C4+E4 - | . . E3+A3+C#4 - E3+A3+C#4 - | . . F#3+A3+D4 - F#3+A3+D4 - | . . D#3+F#3+A3 - D#3+F#3+A3 - | . . E3+G3+B3 - E3+G3+B3 - | . . G3+C4+E4 F#3+A3+D4 - . | . . G3+B3+D4 - G3+B3+D4 -' },
+        bass: 'D2 - F#2 - A2 - | G2 - B2 - D3 - | C3 - G2 - G#2 - | A2 - C#3 - E3 - | D3 - A2 - C3 - | B2 - D#3 - F#2 - | E2 - G2 - B2 - | A2 - C3 - D2 - | G2 - B2 - D3 -',
+        harm: '. . F#3+A3+C4+E4 - F#3+A3+C4+E4 - | . . F#3+B3+D4 - F#3+B3+D4 - | . . E3+G3+B3+D4 - E3+G3+B3+D4 - | . . G3+B3+C#4+E4 - G3+B3+C#4+E4 - | . . F#3+A3+C4+E4 - F#3+A3+C4+E4 - | . . D#3+A3+C4+F#4 - D#3+A3+C4+F#4 - | . . G3+B3+D4+F#4 - G3+B3+D4+F#4 - | . . G3+C4+E4 F#3+B3+C4+E4 - . | . . E3+A3+B3+D4 - E3+A3+B3+D4 -',
+        arp: 'D3 F#3 A3 C4 A3 F#3 | G3 B3 D4 F#4 D4 B3 | C3 E3 G3 B3 D4 B3 | A3 C#4 E4 G4 E4 C#4 | D3 F#3 A3 C4 E4 C4 | B2 D#3 F#3 A3 C4 A3 | E3 G3 B3 D4 F#4 D4 | A3 C4 E4 D3 F#3 C4 | G3 B3 D4 E4 D4 B3' },
       B: {
         lead: 'G4 - G4 - G4 - | F#4 - - - F#4 - | G4 - F#4 - E4 - | D4 - - - A4 - | B4 - A4 - G4 - | D5 - D4 - D4 D4 | E4 - A4 - F#4 - | G4 - - - - -',
-        bass: 'G2 - . . . . | D2 - . . . . | E2 - . . . . | D2 - . . . . | G2 - . . . . | D2 - . . . . | C3 - . D2 - . | G2 - . . . .',
-        harm: '. . G3+B3+D4 - G3+B3+D4 - | . . F#3+A3+D4 - F#3+A3+D4 - | . . E3+G3+B3 - E3+G3+B3 - | . . F#3+A3+D4 - F#3+A3+D4 - | . . G3+B3+D4 - G3+B3+D4 - | . . F#3+A3+D4 - F#3+A3+D4 - | . . G3+C4+E4 F#3+A3+D4 - . | . . G3+B3+D4 - G3+B3+D4 -' },
-      drums: 'k . h . h .' },
+        bass: 'G2 - B2 - D3 - | D3 - C3 - A2 - | E2 - G2 - B2 - | A2 - C#3 - E3 - | B1 - D2 - F#2 - | E2 - G#2 - B2 - | A2 - E2 - D2 - | G2 - D2 - G1 -',
+        harm: '. . F#3+B3+D4 - F#3+B3+D4 - | . . F#3+A3+C4+E4 - F#3+A3+C4+E4 - | . . G3+B3+D4+F#4 - G3+B3+D4+F#4 - | . . G3+B3+C#4+E4 - G3+B3+C#4+E4 - | . . A3+D4+F#4 - A3+D4+F#4 - | . . G#3+B3+D4+F#4 - G#3+B3+D4+F#4 - | . . G3+C4+E4 F#3+B3+C4+E4 - . | . . F#3+A3+B3+D4 - F#3+A3+B3+D4 -',
+        arp: 'G3 B3 D4 F#4 D4 B3 | D3 F#3 A3 C4 E4 C4 | E3 G3 B3 D4 F#4 D4 | A3 C#4 E4 G4 E4 C#4 | B2 D3 F#3 A3 D4 A3 | E3 G#3 B3 D4 F#4 D4 | A3 C4 E4 D3 F#3 C4 | G3 B3 D4 F#4 A4 F#4' },
+      drums: 'k . h s . h' },
     { id: 'silentnight', title: 'Silent Night (Gruber)', xmas: true, lofi: true, calm: true, tone: 'flute', bpm: 132, beat: 6, loops: 1, trem: false, parts: 'A',
       A: {
         lead: 'G4 - - A4 G4 - | E4 - - - - - | G4 - - A4 G4 - | E4 - - - - - | D5 - - - D5 - | B4 - - - - - | C5 - - - C5 - | G4 - - - - - | A4 - - - A4 - | C5 - - B4 A4 - | G4 - - A4 G4 - | E4 - - - - - | A4 - - - A4 - | C5 - - B4 A4 - | G4 - - A4 G4 - | E4 - - - - - | D5 - - - D5 - | F5 - - D5 B4 - | C5 - - - - - | E5 - - - - - | C5 - - G4 E4 - | G4 - - F4 D4 - | C4 - - - - - | . . . . . .',
