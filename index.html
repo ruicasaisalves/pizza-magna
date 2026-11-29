@@ -1060,7 +1060,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1a';
+const VERSION='0.1b';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -2858,8 +2858,8 @@ function showOptions(){
       <div class="field"><label class="lbl" for="musVol">${t('mus.vol')}: <span id="musVolTxt">${t('mus.v'+MUSIC.volume())}</span></label>
         <input id="musVol" type="range" min="1" max="5" step="1" value="${MUSIC.volume()}" style="width:100%;accent-color:var(--tomato)">
         <div class="row" style="justify-content:space-between;font-size:.75rem;color:var(--muted)"><span>${t('mus.v1')}</span><span>${t('mus.v5')}</span></div></div></section>
-    <section><h3>${t('sfx.title')}</h3>
-      <div class="seg" role="radiogroup">${[1,0].map(v=>`<button data-act="sfx" data-v="${v}" class="${+SFX.on()===v?'on':''}" role="radio" aria-checked="${+SFX.on()===v}">${t(v?'sfx.on':'sfx.off')}</button>`).join('')}</div></section>
+    ${!DEV?'':`<section><h3>${t('sfx.title')}</h3>
+      <div class="seg" role="radiogroup">${[1,0].map(v=>`<button data-act="sfx" data-v="${v}" class="${+SFX.on()===v?'on':''}" role="radio" aria-checked="${+SFX.on()===v}">${t(v?'sfx.on':'sfx.off')}</button>`).join('')}</div></section>`}
     <section><h3>${t('cast.title')}</h3><p class="sub" style="margin:0">${t('cast.lead')}</p>
       <div class="seg" role="radiogroup">${['new','classic'].map(v=>`<button data-act="cast" data-v="${v}" class="${CAST_PREF.get()===v?'on':''}" role="radio" aria-checked="${CAST_PREF.get()===v}">${t('cast.'+v)}</button>`).join('')}</div></section>
     <section><h3>${t('adv.title')}</h3><p class="sub" style="margin:0">${t('adv.lead')}</p>
@@ -3008,7 +3008,7 @@ function showIntro(){modal(`<h2>${t('in.title')}</h2><p style="margin:0">${t('in
    (or a sad slide) after it, a chime for a new star, and a cascade for the tutorial's prize. Options › Sound effects
    (`pm-sfx`, on by default); each sound has a minimum gap so a busy day doesn't turn into noise. */
 const SFX=(()=>{let ctx=null,out=null;const last={};
-  const on=()=>{try{return localStorage.getItem('pm-sfx')!=='0'}catch(_){return true}};
+  const on=()=>{if(!DEV)return false;try{return localStorage.getItem('pm-sfx')!=='0'}catch(_){return true}};   // only on /dev for now
   const init=()=>{if(ctx)return true;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
     ctx=new AC();out=ctx.createGain();out.gain.value=.5;out.connect(ctx.destination);return true};
   const tone=(type,f,t,dur,vol,f2)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
