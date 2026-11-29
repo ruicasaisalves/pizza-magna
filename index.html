@@ -1545,7 +1545,7 @@ function newsHTML(){const adv=mgrAdvice(),on=evOn();
   return `<div class="card newscard"><h3>${t('day.news')}</h3>
     ${adv.length?`<div class="mgradv"><b>${t('mg.adv')}</b> ${adv.map(k=>t('mg.adv.'+k)).join(' · ')}</div>`:''}
     ${on.length?`<div class="evchips">${on.map(e=>`<span>${EV_ICON[e.k]||''} ${esc(t('evc.'+e.k,{x:e.x&&ING[e.x]?ING[e.x].n:''}))}<i>${e.b>state.day?t('evc.until',{d:wdName(e.b)}):t('evc.today')}</i></span>`).join('')}</div>`:''}
-    <ul class="news">${state.news.filter(n=>newsKey(n)!=='nw.promo').slice(0,5).map(n=>`<li>${esc(newsText(n))}</li>`).join('')}</ul></div>`}
+    <ul class="news">${state.news.filter(n=>newsKey(n)!=='nw.promo'&&!/\b2 (por|for) 1\b/.test(n)).slice(0,5).map(n=>`<li>${esc(newsText(n))}</li>`).join('')}</ul></div>`}
 function lcdText(){
   const a=anim,c=a?a.cnt:{served:0,rival:0,left:0,rev:0};
   const m=a?(Math.min(a.t,DAY_SECONDS)+(a.after||0)*AFTER_CLOCK)/DAY_SECONDS*11*60:0;   // the doors close at 23:00 but the clock runs on while the last customers finish
