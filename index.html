@@ -945,6 +945,10 @@ const DAY_SECONDS=26;
    t(), and the names in it (toppings, combos, contest themes) are translated too. Anything else is shown as saved. */
 const NEWS_KEYS=['nw.start','nw.cut','nw.cook','nw.raise','nw.promo','nw.ct','nw.ct1','nw.q1','nw.q2','nw.q3','wk.news','wk.newslow','mg.price','mg.hire','mg.hirew','mg.stock','nw.rsame','nw.rdear','nw.rcheap','ev.party','ev.conv','ev.fest','ev.hols','ev.match','ev.rain','ev.works','ev.sale','ev.drop','ev.spoil'];
 let newsRx=null;
+// new lines go on top; an older line of the same kind (the same template: the buyer's restock, the rival's new cook...) or the very same text goes
+const NEWS_KIND={'nw.ct1':'nw.ct','nw.q2':'nw.q1','nw.q3':'nw.q1','wk.newslow':'wk.news#'},newsKind=n=>{const k=newsKey(n);return k&&(NEWS_KIND[k]||k)};   // the contest of tomorrow and of today are one line; the quiet-day lines too
+function addNews(lines){const keys=new Set(lines.map(newsKind).filter(Boolean));
+  state.news=[...lines.filter((n,i)=>lines.indexOf(n)===i),...state.news.filter(n=>!lines.includes(n)&&!keys.has(newsKind(n)))].slice(0,8)}
 const newsKey=n=>{newsText(n);const m=(newsRx||[]).find(([rx])=>rx.test(n));return m?m[1]:null};   // which template a saved line came from
 function newsText(n){
   if(!newsRx){
@@ -1669,7 +1673,7 @@ function managerMorning(){
     }
   }
   if(s.tier===2){const c=fillStock(s.restockDays||3,true);if(c)news.push(t('mg.stock',{x:eur(c),d:s.restockDays}))}
-  if(news.length)s.news=[...news,...s.news].slice(0,8);
+  if(news.length)addNews(news);
   return news;
 }
 const stockDays=id=>{const d=dailyNeed()[id];return d?((state.stock[id]||{}).g||0)/d:Infinity};
@@ -1835,7 +1839,7 @@ function finishDay(res){
   if(s.day%7===1){const w=weekly(s.day);news.push(t('wk.news',{x:ING[w.ing].n,c:w.combo.n}));news.push(t('wk.newslow',{x:ING[w.low].n}))}
   news.push(...rollEvents());
   if(!news.length)news.push(t('nw.q'+(s.day%3+1)));
-  s.news=[...news,...s.news].slice(0,8);
+  addNews(news);
   if(s.money<-500)s.over=true;
   const q=res.quotes.sort(()=>Math.random()-.5).filter((x,i,A)=>A.findIndex(y=>y[1]===x[1])===i).slice(0,3);   // no line twice
   return {...res,...own,contest,quotes:q,day,others,interest,month};
