@@ -2559,7 +2559,7 @@ function staffFace(p){const v=staffV(p,1),src=CAST+(p.r==='cook'?`cooks/${castNN
 let ovenURL=null;
 function ovenPic(){if(!ovenURL&&roomArt()){const cv=document.createElement('canvas'),f=ROOM_ART.frames.k_oven_0;cv.width=f[2];cv.height=f[3];
     cv.getContext('2d').drawImage(RA.img,f[0],f[1],f[2],f[3],0,0,f[2],f[3]);ovenURL=cv.toDataURL()}
-  return `<i class="sface" style="${ovenURL?`background-image:url(${ovenURL});`:''}width:52px;height:52px;background-size:auto 46px;background-position:center bottom;image-rendering:auto" aria-hidden="true"></i>`}
+  return `<i class="sface" style="${ovenURL?`background-image:url(${ovenURL});`:''}width:52px;height:52px;background-size:68px 88px;background-position:-11px -36px" aria-hidden="true"></i>`}
 function staffHTML(){const mgr=state.tier===1,cands=candidates();
   const fire=p=>!mgr&&crew(p.r).length>1?`<button class="btn sm ghost" data-act="fire" data-id="${p.id}">${t('staff.fire')}</button>`:'';
   const hire=p=>{const full=crew(p.r).length>=MAX_STAFF[p.r];return `<button class="btn sm ${full?'':'primary'}" data-act="hire" data-id="${p.id}" ${!full&&state.money>=HIRE_COST?'':'disabled'}>${t(full?'staff.full':'staff.hire')}</button>`};
