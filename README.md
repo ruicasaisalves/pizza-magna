@@ -37,7 +37,7 @@ Plain HTML and JavaScript, no dependencies and no build step.
 - `assets/cast/`: the characters drawn in the room: 21 customers, 4 waiters, 5 cooks, plus the guests and VIPs, each from its own sprite sheet (see its `README.md`).
 - `city.js`: the city of Porto Magno, drawn pixel by pixel in code, with its neighbourhoods and lots.
 - `sw.js` and `manifest.webmanifest`: offline play and installing the game on a phone.
-- `3ds/`: a Nintendo 3DS homebrew port (LÖVE Potion); see `3ds/README.md`.
+- The Nintendo 3DS port (LÖVE Potion) has its own repository, [pizza-magna-3ds](https://github.com/ruicasaisalves/pizza-magna-3ds); its data, pictures, music and font are made from this game by `tools/export_3ds*.js` and `tools/export_3ds.py`.
 - `itch/`: the kit for the itch.io page (pictures, GIFs, description); see `itch/PAGE.md`.
 
 The dining room is a 20×17 tile map. Customers and staff find their way between tables with breadth-first search (BFS). The game saves to the browser's `localStorage`. Visits and button events are counted with GoatCounter (no names or recipes are sent).

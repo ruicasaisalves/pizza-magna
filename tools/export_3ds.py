@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Exports the toppings atlas (assets/ingredients.js) to the 3DS port: 3ds/game/gfx/atlas*.png and 3ds/game/atlas.lua.
+"""Exports the toppings atlas (assets/ingredients.js) to the 3DS port: pizza-magna-3ds/game/gfx/atlas*.png and pizza-magna-3ds/game/atlas.lua.
 
 The 3DS takes textures of at most 1024x1024, so the frames are packed again into 1024x1024 pages.
 Turning pieces (<id>_n) are written already turned and with their shadow, as <id>_q0..q3, the same as
 turned() in index.html (quarter turns clockwise, shadow rgba(60,10,4,.43) 2 px down-right).
 Also draws the group symbols of the phone pantry (assets/menu-art.js) as cat_<group>,
-and writes the 48x48 icon for the bundler (3ds/icon.png). Run: python3 tools/export_3ds.py
+and writes the 48x48 icon for the bundler (pizza-magna-3ds/icon.png). Run: python3 tools/export_3ds.py
 """
 import base64, io, json, os, re
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-OUT = os.path.join(ROOT, '3ds', 'game')
+# the 3DS port's repository (ruicasaisalves/pizza-magna-3ds), checked out beside this one unless PM3DS says where
+PM3DS = os.environ.get('PM3DS') or os.path.join(ROOT, '..', 'pizza-magna-3ds')
+OUT = os.path.join(PM3DS, 'game')
+if not os.path.isdir(OUT): raise SystemExit('No 3DS checkout at ' + PM3DS + ' (set PM3DS)')
 PAGE = 1024
 
 src = open(os.path.join(ROOT, 'assets', 'ingredients.js')).read()
@@ -77,5 +80,5 @@ with open(os.path.join(OUT, 'atlas.lua'), 'w') as f:
     f.write(f'return {{pizza={pizza},pages={len(pages)},frames={{\n')
     for k in sorted(placed): f.write(' %s={%d,%d,%d,%d,%d},\n' % ((k,) + placed[k]))
     f.write('}}\n')
-Image.open(os.path.join(ROOT, 'assets', 'icon-192.png')).convert('RGBA').resize((48, 48), Image.LANCZOS).save(os.path.join(ROOT, '3ds', 'icon.png'))
+Image.open(os.path.join(ROOT, 'assets', 'icon-192.png')).convert('RGBA').resize((48, 48), Image.LANCZOS).save(os.path.join(PM3DS, 'icon.png'))
 print(f'{len(placed)} sprites in {len(pages)} pages of {PAGE}x{PAGE}')
