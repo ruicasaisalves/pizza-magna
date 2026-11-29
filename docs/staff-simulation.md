@@ -92,5 +92,5 @@ Every team starts from the same new game, with the buyer running the pantry (tie
 
 - Plain HTML and JS, no build and no dependencies. Every visible text goes through `t()` with the same key in `I18N.en` and `I18N.pt`.
 - New saved fields need a default, so old saves still open.
-- `3ds/game/day.lua` is a hand port of the simulation and doesn't have the staff system yet. Say so if a proposal touches `simulateDay()`.
+- The 3DS port's `game/day.lua` (repository `pizza-magna-3ds`) is a hand port of the simulation and has the staff system since 0.04f, without the manager. Say so if a proposal touches `simulateDay()`.
 - More in [`CLAUDE.md`](../CLAUDE.md).
