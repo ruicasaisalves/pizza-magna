@@ -18,7 +18,7 @@ if not os.path.isdir(OUT): raise SystemExit('No 3DS checkout at ' + PM3DS + ' (s
 PAGE = 1024
 
 src = open(os.path.join(ROOT, 'assets', 'ingredients.js')).read()
-atlas = Image.open(io.BytesIO(base64.b64decode(re.search(r'src:"data:image/png;base64,([^"]+)"', src).group(1)))).convert('RGBA')
+atlas = Image.open(io.BytesIO(base64.b64decode(re.search(r'src:"data:image/(?:png|webp);base64,([^"]+)"', src).group(1)))).convert('RGBA')
 frames = {k: tuple(map(int, v)) for k, *v in re.findall(r'^\s+(\w+):\[(\d+),(\d+),(\d+),(\d+)\]', src, re.M)}
 pizza = int(re.search(r'pizza:(\d+)', src).group(1))
 

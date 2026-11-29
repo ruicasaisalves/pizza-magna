@@ -399,8 +399,22 @@ img.face{width:26px;height:26px;image-rendering:pixelated;vertical-align:middle}
 .quote small{display:block;font-family:var(--f-pixel);color:var(--muted);font-size:.6rem;text-transform:uppercase}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;background:var(--lcd-bg);color:var(--lcd);border:3px solid var(--brass);font-family:var(--f-lcd);font-size:1.2rem;line-height:1.1;padding:8px 14px;max-width:calc(100% - 32px);text-align:center;text-shadow:0 0 6px rgba(140,255,115,.45)}
 @media (prefers-reduced-motion:no-preference){#toast{animation:pop .2s steps(3)}@keyframes pop{from{transform:translate(-50%,10px);opacity:0}}}
+#boot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#2a160a;transition:opacity .35s}
+#boot.gone{opacity:0;pointer-events:none}
+#boot .bin{display:flex;flex-direction:column;align-items:center;gap:14px;color:#ffd36a;font-family:'Silkscreen','Courier New',monospace}
+#boot img{width:96px;height:96px;image-rendering:pixelated;animation:bootbob .6s steps(2) infinite alternate}
+@keyframes bootbob{to{transform:translateY(-10px) rotate(-6deg)}}
+#boot b{font-size:20px;letter-spacing:3px}
+#boot span{font-size:12px;letter-spacing:1px;color:#e9d2a2}
+#boot .bar{display:block;width:180px;height:12px;border:3px solid #ffd36a;padding:2px;box-sizing:content-box}
+#boot .bar i{display:block;height:100%;width:30%;background:#c8382a;animation:bootbar 1.1s steps(8) infinite}
+@keyframes bootbar{0%{margin-left:0}50%{margin-left:70%}100%{margin-left:0}}
 </style>
 
+<div id="boot" aria-hidden="true"><div class="bin"><img src="assets/icon-32.png" width="32" height="32" alt=""><b>PIZZA MAGNA</b><i class="bar"><i></i></i><span id="bootTxt"></span></div></div>
+<script>/* the splash's line, before the game's I18N has loaded: the player's language choice, else the browser's */
+(function(){var L='en';try{var v=localStorage.getItem('pm-lang');L=v==='pt'||v==='en'?v:(navigator.language||'').slice(0,2)==='pt'?'pt':'en'}catch(e){}
+document.getElementById('bootTxt').textContent=L==='pt'?'A acender o forno…':'Firing up the oven…'})();</script>
 <header id="hdr"></header>
 <main id="view"></main>
 <nav id="nav"><div class="in">
@@ -1060,7 +1074,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1b';
+const VERSION='0.1c';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -3291,6 +3305,7 @@ function start(data){
     document.body.classList.add('sandbox');
   }
   render();
+  {const bt=document.getElementById('boot');if(bt){bt.classList.add('gone');setTimeout(()=>bt.remove(),400)}}   // the splash goes once the game is drawn
   if(!state.chef)showChef();
   else if(!state.seenIntro){state.seenIntro=true;save();showIntro()}
   else if(!SANDBOX&&!state.tutAsked&&(state.hist||[]).length>=1){state.tutAsked=true;save();TUT.offer()}   // players from before the tutorial: offered once
