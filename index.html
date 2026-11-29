@@ -234,19 +234,24 @@ details.book summary{cursor:pointer;font-family:var(--f-pixel);font-size:.8rem}
 .rzoom .btn{min-width:40px;font-size:1.2rem;padding:4px 0;opacity:.92}
 .lcd{margin:0;background-color:var(--lcd-bg);background-image:repeating-linear-gradient(rgba(140,255,115,.05) 0 1px,transparent 1px 3px);color:var(--lcd);font-family:var(--f-lcd);font-size:19px;line-height:1.08;padding:10px 12px;white-space:pre;overflow-x:auto;text-shadow:0 0 6px rgba(140,255,115,.45);min-height:100%}
 .lcd .dim{color:var(--lcd-dim)}
-.rx{background-color:var(--lcd-bg);background-image:repeating-linear-gradient(rgba(140,255,115,.05) 0 1px,transparent 1px 3px);color:var(--lcd);font-family:var(--f-lcd);padding:12px 16px;display:flex;flex-direction:column;min-width:220px}
-.rxl{font-family:var(--f-pixel);font-size:11px;letter-spacing:1px;color:#e8c860;margin-top:12px}
+.dayview.rxon{grid-template-columns:minmax(0,1fr)}
+.rwrap{position:relative;min-width:0}
+.frame.rxroom{display:grid;grid-template-columns:minmax(0,1fr);background:#1d130b}
+@media (min-width:820px){.frame.rxroom{grid-template-columns:minmax(0,1fr) 30%}}
+.rx{background:#1d130b;color:var(--lcd);font-family:var(--f-lcd);padding:14px 18px;display:flex;flex-direction:column}
+.rxl{font-family:var(--f-pixel);font-size:12px;letter-spacing:1px;color:#e8c860;margin-top:14px}
 .rxl:first-child{margin-top:0}
-.rx>b{font-weight:400;line-height:1;font-size:44px}
-.rx .rxserved{color:#fff6c8}
-.rxfaces{display:flex;gap:14px;margin-top:16px}
+.rx>b{font-weight:400;line-height:1;font-size:46px;margin-top:4px}
+.rx .rxserved{color:#fff6e0}
+.rxfaces{display:flex;gap:14px;margin-top:18px;flex-wrap:wrap}
 .rxf{position:relative;display:flex;align-items:center;gap:5px}
 .rxf img{width:26px;height:26px;image-rendering:pixelated}
-.rxf b{font-weight:400;font-size:24px;color:#fff6c8}
+.rxf b{font-weight:400;font-size:24px;color:#fff6e0}
 .rxf.pop>img{animation:rxpop .35s ease-out}
 @keyframes rxpop{0%{transform:scale(1)}40%{transform:scale(1.45) rotate(-8deg)}100%{transform:scale(1)}}
 .rxf img.rxwhy{position:absolute;left:2px;top:-4px;width:22px;height:22px;pointer-events:none;animation:rxfall 1.3s ease-in forwards}
 @keyframes rxfall{0%{transform:translateY(-14px);opacity:0}15%{opacity:1}100%{transform:translateY(56px);opacity:0}}
+@media (max-width:819px){.rx{display:grid;grid-template-columns:1fr 1fr 1fr;column-gap:10px;padding:12px 14px}.rx .rxl{grid-row:1;margin:0;font-size:10px;white-space:nowrap;align-self:end}.rx>b{grid-row:2;font-size:34px}.rxfaces{grid-column:1/-1;margin-top:10px}}
 .frame.room{position:relative}
 .rxprofit{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:rgba(8,16,8,.92);border:3px solid var(--brass);padding:14px 30px;text-align:center;cursor:pointer;z-index:5;white-space:nowrap;animation:rxzoom .3s ease-out}
 .rxprofit span{display:block;font-family:var(--f-pixel);font-size:13px;letter-spacing:2px;color:#e8c860}
@@ -1481,10 +1486,10 @@ function dayHTML(){
   const cd=state.day%5===0;const th=cd?themeFor(state.day):null;const entry=anyPizza(state.contestEntry);
   return `<div class="stack">
     ${cd?`<div class="banner row" style="justify-content:space-between;align-items:center;gap:10px"><span>&gt; ${t('day.ban',{x:esc(th.n.toUpperCase())})} ${entry?t('day.ban.in',{p:esc(entry.name.toUpperCase())}):t('day.ban.none')}</span>${entry?'':`<button class="btn primary" data-tab-go="concurso">🏆 ${t('day.ban.go')}</button>`}</div>`:''}
-    <div class="dayview">
-      <div class="stack" style="gap:18px"><div class="frame room"><div class="rscroll"><canvas id="room" aria-label="${esc(t('rz.lbl'))}"></canvas></div><div class="rzoom"><button class="btn sm ibtn" data-act="rzoom" data-v="-1" aria-label="${esc(t('rz.out'))}" title="${esc(t('rz.out'))}">−</button><button class="btn sm ibtn" data-act="rzoom" data-v="1" aria-label="${esc(t('rz.in'))}" title="${esc(t('rz.in'))}">+</button></div></div>
+    <div class="dayview${RX.on()?' rxon':''}">
+      <div class="stack" style="gap:18px"><div class="frame room${RX.on()?' rxroom':''}"><div class="rwrap"><div class="rscroll"><canvas id="room" aria-label="${esc(t('rz.lbl'))}"></canvas></div><div class="rzoom"><button class="btn sm ibtn" data-act="rzoom" data-v="-1" aria-label="${esc(t('rz.out'))}" title="${esc(t('rz.out'))}">−</button><button class="btn sm ibtn" data-act="rzoom" data-v="1" aria-label="${esc(t('rz.in'))}" title="${esc(t('rz.in'))}">+</button></div></div>${RX.on()?RX.html():''}</div>
       <div class="row" id="dayctl">${anim?runCtlHTML():`<button class="btn primary big" data-act="open" ${state.menu.length?'':'disabled'}>${t('day.open',{d:state.day})}</button><button class="btn" data-tab-go="sala">${t('rm.title')}</button>`}</div></div>
-      <div class="frame">${RX.on()?RX.html():`<pre class="lcd" id="lcd">${lcdText()}</pre>`}${ADV.on()?`<button class="btn sm rxsw" data-act="rxsw">${t(RX.on()?'rx.lcd':'rx.faces')}</button>`:''}</div>
+      ${RX.on()?(ADV.on()?`<div><button class="btn sm" data-act="rxsw">${t('rx.lcd')}</button></div>`:''):`<div class="frame"><pre class="lcd" id="lcd">${lcdText()}</pre>${ADV.on()?`<button class="btn sm rxsw" data-act="rxsw">${t('rx.faces')}</button>`:''}</div>`}
     </div>
     <div class="grid2">
       <div class="card"><h3>${t('day.news')}</h3><ul class="news">${state.news.slice(0,5).map(n=>`<li>${esc(newsText(n))}</li>`).join('')}</ul></div>
@@ -1547,7 +1552,7 @@ const RX={
       const u=k!=='good'&&p.e.why&&RX.whyUrl(p.e.why);if(u){const im=document.createElement('img');im.src=u;im.className='rxwhy';f.appendChild(im);setTimeout(()=>im.remove(),1300)}}
     R.shown+=(a.cnt.rev-R.shown)*.25;if(a.cnt.rev-R.shown<.01)R.shown=a.cnt.rev;$('#rxrev').textContent=eur(R.shown)},
   // the close: the day's profit in big letters over the room, counting up, then the report (a tap skips it)
-  profit(rep,then){const fr=$('.frame.room');if(!fr){then();return}const v=rep.profit,sg=v>=0?'+':'−',d=document.createElement('div');d.className='rxprofit';
+  profit(rep,then){const fr=$('.rwrap');if(!fr){then();return}const v=rep.profit,sg=v>=0?'+':'−',d=document.createElement('div');d.className='rxprofit';
     d.innerHTML=`<span>${t('rx.profit',{d:state.day-1})}</span><b style="color:${v>=0?'var(--lcd)':'#ff6a4a'}">${sg}${eur(0)}</b>`;fr.appendChild(d);
     const b=d.querySelector('b'),t0=performance.now();const up=ts=>{const k=Math.min(1,(ts-t0)/700);b.textContent=sg+eur(Math.abs(v)*k);if(k<1&&d.isConnected)requestAnimationFrame(up)};requestAnimationFrame(up);
     let gone=false;const go=()=>{if(gone)return;gone=true;d.remove();then()};d.onclick=go;setTimeout(go,1900)}
@@ -2256,7 +2261,7 @@ function drawRoom(){
   if(anim){const F=faceArt(),s=Math.max(1.5,Math.round(k*1.25));m.imageSmoothingEnabled=false;   // a face over everyone walking out
     const adv=ADV.on();
     for(const p of anim.people){if(p.st!=='exit'&&p.st!=='leave')continue;const fk=faceOf(p),f=F[fk],fx=Math.round((p.x+16)*k-f.width*s/2),fy=Math.round((p.y-27)*k-f.height*s);m.drawImage(f,fx,fy,f.width*s,f.height*s);
-      if(adv&&p.e.why){if(p.showWhy===undefined)p.showWhy=Math.random()<WHY_P[fk];if(p.showWhy){const w=whyArt()[p.e.why];m.drawImage(w,fx+(f.width+1)*s,fy+s,w.width*s,w.height*s)}}}}
+      if(p.e.why&&(adv||fk!=='good')){if(p.showWhy===undefined)p.showWhy=fk!=='good'||Math.random()<WHY_P[fk];if(p.showWhy){const w=whyArt()[p.e.why];m.drawImage(w,fx+(f.width+1)*s,fy+s,w.width*s,w.height*s)}}}}
   m.textAlign='center';
   if(anim)for(const b of anim.bubbles){const tw=m.measureText(b.text).width+10,bx=clamp(b.x*k,tw/2+2,R.w-tw/2-2),by=Math.max(fs,b.y*k);m.globalAlpha=clamp(b.life*1.5,0,1);
     m.fillStyle='#120a04';m.fillRect(Math.round(bx-tw/2),Math.round(by-fs*.8),Math.round(tw),Math.round(fs*1.6));m.strokeStyle='#e3b34a';m.lineWidth=2;m.strokeRect(Math.round(bx-tw/2)+1,Math.round(by-fs*.8)+1,Math.round(tw)-2,Math.round(fs*1.6)-2);
