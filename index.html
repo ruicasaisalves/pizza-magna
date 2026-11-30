@@ -2179,7 +2179,9 @@ function drawBox(c,p){   // a pizza box held in front, 20x6
   c.fillStyle='#6b4a2a';c.fillRect(x,y,20,6);c.fillStyle='#d9b27a';c.fillRect(x+1,y+1,18,4);c.fillStyle='#f0d29c';c.fillRect(x+1,y+1,18,1);
   c.fillStyle='#c8382a';c.fillRect(x+8,y+2,4,2);
 }   // pizzas a waiter takes on one trip, table after table, so the room keeps up with the simulated day
-function bubble(x,y,text,col){anim.bubbles.push({x,y,text,col,life:1.6})}
+const HAPPY_FACE_P=.1;   // a happy customer walking out wears the face only this often; neutral and unhappy always (the panel counts everyone)
+const MONEY_INK={'#8cff73':'#1d7a22','#ffd36a':'#8a5a00'};   // the money labels' text on white: a happy sale green, the others amber
+function bubble(x,y,text,col){anim.bubbles.push({x,y,text,col,life:1.6,money:text[0]==='+'})}   // money: a white label (MONEY_INK), the warnings stay dark
 function loop(ts){
   if(!anim)return;
   const dt=anim.paused||!anim.last?0:Math.min(.05,(ts-anim.last)/1000);anim.last=ts;   // paused: the clock stops, the room is still drawn
@@ -2373,12 +2375,13 @@ function drawRoom(){
   m.fillStyle='rgba(18,10,4,.75)';const lbl=(state.rival.promo&&anim?'2X1 · ':'')+state.rival.name.toUpperCase()+' →';const lw=m.measureText(lbl).width+10;m.fillRect(R.w-lw-4,R.h-fs*1.9,lw,fs*1.5);m.fillStyle='#ffcf4a';m.fillText(lbl,R.w-9,R.h-fs*1.15);
   if(anim){const F=faceArt(),s=Math.max(1.5,Math.round(k*1.25));m.imageSmoothingEnabled=false;   // a face over everyone walking out
     const adv=ADV.on();
-    for(const p of anim.people){if(p.st!=='exit'&&p.st!=='leave')continue;const fk=faceOf(p),f=F[fk],fx=Math.round((p.x+16)*k-f.width*s/2),fy=Math.round((p.y-27)*k-f.height*s);m.drawImage(f,fx,fy,f.width*s,f.height*s);
+    for(const p of anim.people){if(p.st!=='exit'&&p.st!=='leave')continue;const fk=faceOf(p);if(p.showFace===undefined)p.showFace=fk!=='good'||Math.random()<HAPPY_FACE_P;if(!p.showFace)continue;const f=F[fk],fx=Math.round((p.x+16)*k-f.width*s/2),fy=Math.round((p.y-27)*k-f.height*s);m.drawImage(f,fx,fy,f.width*s,f.height*s);
       if(p.e.why&&(adv||fk!=='good')){if(p.showWhy===undefined)p.showWhy=fk!=='good'||Math.random()<WHY_P[fk];if(p.showWhy){const w=whyArt()[p.e.why];m.drawImage(w,fx+(f.width+1)*s,fy+s,w.width*s,w.height*s)}}}}
   m.textAlign='center';
   if(anim)for(const b of anim.bubbles){const tw=m.measureText(b.text).width+10,bx=clamp(b.x*k,tw/2+2,R.w-tw/2-2),by=Math.max(fs,b.y*k);m.globalAlpha=clamp(b.life*1.5,0,1);
-    m.fillStyle='#120a04';m.fillRect(Math.round(bx-tw/2),Math.round(by-fs*.8),Math.round(tw),Math.round(fs*1.6));m.strokeStyle='#e3b34a';m.lineWidth=2;m.strokeRect(Math.round(bx-tw/2)+1,Math.round(by-fs*.8)+1,Math.round(tw)-2,Math.round(fs*1.6)-2);
-    m.fillStyle=b.col;m.fillText(b.text,bx,by+1)}
+    m.fillStyle=b.money?'rgba(255,255,255,.8)':'#120a04';m.fillRect(Math.round(bx-tw/2),Math.round(by-fs*.8),Math.round(tw),Math.round(fs*1.6));
+    if(!b.money){m.strokeStyle='#e3b34a';m.lineWidth=2;m.strokeRect(Math.round(bx-tw/2)+1,Math.round(by-fs*.8)+1,Math.round(tw)-2,Math.round(fs*1.6)-2)}
+    m.fillStyle=b.money?MONEY_INK[b.col]||'#3a2410':b.col;m.fillText(b.text,bx,by+1)}
   m.globalAlpha=1;
 }
 
