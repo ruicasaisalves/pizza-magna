@@ -1075,7 +1075,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1e';
+const VERSION='0.1f';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -2060,7 +2060,7 @@ const VIPS=[{id:'vipspeed',look:23,stars:3,every:2,off:0,from:.25},
    date, XMAS_ON): Santa visits our pizzeria once a day after XMAS_SANTA of the day, like a VIP; the two elves and the
    reindeer guest come in XMAS_P of the people each, the green monster hoodie in half of that. Looks only, sales don't change. */
 const XMAS_SANTA_LOOK=29,XMAS_LOOKS=[30,31,32],XMAS_HOODIE=33,XMAS_P=.03,XMAS_SANTA=.35;
-/* Visitors (customers/35-39, since 0.1e; on DEV only for now): the mobster, the yakuza, the soldier, Lin and the idol,
+/* Visitors (customers/35-39, since 0.1e; public since 0.1f): the mobster, the yakuza, the soldier, Lin and the idol,
    VISIT_P of the people each. Looks only, sales don't change. */
 const VISIT_LOOKS=[34,35,36,37,38],VISIT_P=.015;
 const XMAS_ON=()=>{const m=new Date().getMonth()+1;return m===11||m===12||m===1};
@@ -2072,7 +2072,7 @@ function guestLook(e){
     if(e.target==='ours'&&!seen.santa&&anim.t>=DAY_SECONDS*XMAS_SANTA){seen.santa=1;return XMAS_SANTA_LOOK}
     const x=Math.random();for(let i=0;i<XMAS_LOOKS.length;i++)if(x<XMAS_P*(i+1))return XMAS_LOOKS[i];
     if(x<XMAS_P*(XMAS_LOOKS.length+.5))return XMAS_HOODIE}
-  if(DEV){const x=Math.random();for(let i=0;i<VISIT_LOOKS.length;i++)if(x<VISIT_P*(i+1))return VISIT_LOOKS[i]}
+  {const x=Math.random();for(let i=0;i<VISIT_LOOKS.length;i++)if(x<VISIT_P*(i+1))return VISIT_LOOKS[i]}
   const r=Math.random();return r<GUEST_P?GUEST_WIZARD:r<2*GUEST_P?GUEST_GOTH:Math.floor(Math.random()*21)}
 function spawn(e){
   const left=e.target==='rival'?true:Math.random()<.5,y=STREET_ROW*T+(e.target==='ours'?0:Math.round(Math.random()*16));
