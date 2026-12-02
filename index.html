@@ -1075,7 +1075,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1f';
+const VERSION='0.1g';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -1492,7 +1492,7 @@ function addPiece(p){
   if(mid)p=nearMid(p);
   const piece={i:state.sel,x:+p.x.toFixed(3),y:+p.y.toFixed(3),r:+(Math.random()*6.28).toFixed(2),v:Math.floor(Math.random()*3)};
   if(curCut())piece.g=1;else if(canRotate(state.sel))piece.a=curAng();
-  state.draft.pieces.push(piece);SFX.play('pop');
+  state.draft.pieces.push(piece);SFX.play('put',ingCat(piece.i));
   drawDraft();updateAnalysis();return true;
 }
 // what is on the pizza: each topping in the order it was first put down, with its pieces and weight (no cost)
@@ -2179,7 +2179,9 @@ function drawBox(c,p){   // a pizza box held in front, 20x6
   c.fillStyle='#6b4a2a';c.fillRect(x,y,20,6);c.fillStyle='#d9b27a';c.fillRect(x+1,y+1,18,4);c.fillStyle='#f0d29c';c.fillRect(x+1,y+1,18,1);
   c.fillStyle='#c8382a';c.fillRect(x+8,y+2,4,2);
 }   // pizzas a waiter takes on one trip, table after table, so the room keeps up with the simulated day
-function bubble(x,y,text,col){anim.bubbles.push({x,y,text,col,life:1.6})}
+const HAPPY_FACE_P=.1;   // a happy customer walking out wears the face only this often; neutral and unhappy always (the panel counts everyone)
+const MONEY_INK={'#8cff73':'#1d7a22','#ffd36a':'#8a5a00'};   // the money labels' text on white: a happy sale green, the others amber
+function bubble(x,y,text,col){anim.bubbles.push({x,y,text,col,life:1.6,money:text[0]==='+'})}   // money: a white label (MONEY_INK), the warnings stay dark
 function loop(ts){
   if(!anim)return;
   const dt=anim.paused||!anim.last?0:Math.min(.05,(ts-anim.last)/1000);anim.last=ts;   // paused: the clock stops, the room is still drawn
@@ -2373,12 +2375,13 @@ function drawRoom(){
   m.fillStyle='rgba(18,10,4,.75)';const lbl=(state.rival.promo&&anim?'2X1 · ':'')+state.rival.name.toUpperCase()+' →';const lw=m.measureText(lbl).width+10;m.fillRect(R.w-lw-4,R.h-fs*1.9,lw,fs*1.5);m.fillStyle='#ffcf4a';m.fillText(lbl,R.w-9,R.h-fs*1.15);
   if(anim){const F=faceArt(),s=Math.max(1.5,Math.round(k*1.25));m.imageSmoothingEnabled=false;   // a face over everyone walking out
     const adv=ADV.on();
-    for(const p of anim.people){if(p.st!=='exit'&&p.st!=='leave')continue;const fk=faceOf(p),f=F[fk],fx=Math.round((p.x+16)*k-f.width*s/2),fy=Math.round((p.y-27)*k-f.height*s);m.drawImage(f,fx,fy,f.width*s,f.height*s);
+    for(const p of anim.people){if(p.st!=='exit'&&p.st!=='leave')continue;const fk=faceOf(p);if(p.showFace===undefined)p.showFace=fk!=='good'||Math.random()<HAPPY_FACE_P;if(!p.showFace)continue;const f=F[fk],fx=Math.round((p.x+16)*k-f.width*s/2),fy=Math.round((p.y-27)*k-f.height*s);m.drawImage(f,fx,fy,f.width*s,f.height*s);
       if(p.e.why&&(adv||fk!=='good')){if(p.showWhy===undefined)p.showWhy=fk!=='good'||Math.random()<WHY_P[fk];if(p.showWhy){const w=whyArt()[p.e.why];m.drawImage(w,fx+(f.width+1)*s,fy+s,w.width*s,w.height*s)}}}}
   m.textAlign='center';
   if(anim)for(const b of anim.bubbles){const tw=m.measureText(b.text).width+10,bx=clamp(b.x*k,tw/2+2,R.w-tw/2-2),by=Math.max(fs,b.y*k);m.globalAlpha=clamp(b.life*1.5,0,1);
-    m.fillStyle='#120a04';m.fillRect(Math.round(bx-tw/2),Math.round(by-fs*.8),Math.round(tw),Math.round(fs*1.6));m.strokeStyle='#e3b34a';m.lineWidth=2;m.strokeRect(Math.round(bx-tw/2)+1,Math.round(by-fs*.8)+1,Math.round(tw)-2,Math.round(fs*1.6)-2);
-    m.fillStyle=b.col;m.fillText(b.text,bx,by+1)}
+    m.fillStyle=b.money?'rgba(255,255,255,.8)':'#120a04';m.fillRect(Math.round(bx-tw/2),Math.round(by-fs*.8),Math.round(tw),Math.round(fs*1.6));
+    if(!b.money){m.strokeStyle='#e3b34a';m.lineWidth=2;m.strokeRect(Math.round(bx-tw/2)+1,Math.round(by-fs*.8)+1,Math.round(tw)-2,Math.round(fs*1.6)-2)}
+    m.fillStyle=b.money?MONEY_INK[b.col]||'#3a2410':b.col;m.fillText(b.text,bx,by+1)}
   m.globalAlpha=1;
 }
 
@@ -3032,36 +3035,64 @@ function showIntro(){modal(`<h2>${t('in.title')}</h2><p style="margin:0">${t('in
   ${GOAL_ON?`<p class="sub" style="margin:0">${t('hdr.goal',{m:'$'+GOAL_MONEY.toLocaleString('en-US'),r:GOAL_REP})}</p>`:''}
   <button class="btn primary big" data-act="close">${t('in.go')}</button>`)}
 /* ================= SOUND EFFECTS =================
-   Since 0.1a: short 8-bit sounds made with Web Audio (no files), on their own audio context, quieter than the music:
-   a coin per sale, a plink, a blip or a thud as each customer leaves (happy, neutral, unhappy), a pop per piece on the
-   bench, a sparkle for a new combo, a cash register on saving, ticks while the day's profit counts up and a fanfare
-   (or a sad slide) after it, a chime for a new star, and a cascade for the tutorial's prize. Options › Sound effects
-   (`pm-sfx`, on by default); each sound has a minimum gap so a busy day doesn't turn into noise. */
-const SFX=(()=>{let ctx=null,out=null;const last={};
+   Since 0.1a, made real-sounding in 0.1g: short sounds built with Web Audio (no files) from filtered noise, low thumps
+   and metallic bell partials, on their own audio context, quieter than the music. Each topping lands with its own
+   sound (`put`, by ingCat(): a soft squish for cheese, a slap for cured meat, a wet plop for fish, a crisp tap for
+   vegetables, a rustle for herbs, a soft plop for sweets, a small tap for the extras); a coin clinks per sale; the
+   door's bell rings as a happy customer leaves, the door just clicks for a neutral one and shuts hard for an unhappy
+   one; a glockenspiel run for a new combo, a cash register (keys, bell, drawer) on saving, a counting machine's ticks
+   while the day's profit counts up and then bells (or a soft fall, or a longer run for a record), a chime for a new
+   star, and a pour of coins for the tutorial's prize. Options › Sound effects (`pm-sfx`, on by default); only on DEV
+   for now; each sound has a minimum gap (GAP) so a busy day doesn't turn into noise. Every sound varies a little in
+   pitch and level, so repeats don't sound copied. */
+const SFX=(()=>{let ctx=null,out=null,nbuf=null;const last={};
   const on=()=>{if(!DEV)return false;try{return localStorage.getItem('pm-sfx')!=='0'}catch(_){return true}};   // only on /dev for now
-  const init=()=>{if(ctx)return true;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
-    ctx=new AC();out=ctx.createGain();out.gain.value=.5;out.connect(ctx.destination);return true};
-  const tone=(type,f,t,dur,vol,f2)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.02)};
-  const N=n=>440*Math.pow(2,(n-69)/12);   // MIDI note to Hz
-  const S={
-    coin:t=>{tone('square',N(83),t,.06,.07);tone('square',N(88),t+.06,.16,.07)},
-    good:t=>{tone('triangle',N(81),t,.08,.16);tone('triangle',N(86),t+.07,.14,.14)},
-    meh:t=>tone('triangle',N(72),t,.12,.12),
-    bad:t=>tone('sawtooth',N(55),t,.28,.06,N(46)),
-    pop:t=>tone('sine',600+Math.random()*350,t,.06,.12,300),
-    combo:t=>[84,88,91,96,100].forEach((n,i)=>tone('square',N(n),t+i*.06,.14,.06)),
-    save:t=>{tone('square',N(79),t,.05,.06);tone('square',N(84),t+.05,.05,.06);[72,76,79].forEach(n=>tone('triangle',N(n),t+.1,.35,.08))},
-    tick:t=>tone('square',N(96),t,.025,.035),
-    win:t=>[72,76,79,84].forEach((n,i)=>tone('square',N(n),t+i*.09,i===3?.4:.12,.07)),
-    lose:t=>{tone('triangle',N(67),t,.2,.12);tone('triangle',N(63),t+.2,.45,.12,N(58))},
-    record:t=>{S.win(t);[96,100,103,108].forEach((n,i)=>tone('square',N(n),t+.45+i*.05,.12,.05))},
-    star:t=>{[91,96].forEach((n,i)=>{tone('sine',N(n),t+i*.1,.9,.12);tone('sine',N(n+12),t+i*.1,.5,.04)})},
-    prize:t=>{for(let i=0;i<8;i++)S.coin(t+i*.07)},
+  const wire=c=>{ctx=c;out=ctx.createGain();out.gain.value=.6;const cmp=ctx.createDynamicsCompressor();cmp.threshold.value=-14;cmp.ratio.value=6;
+    out.connect(cmp);cmp.connect(ctx.destination);nbuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1};
+  const init=()=>{if(ctx)return true;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;wire(new AC());return true};
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const env=(g,t,vol,att,dur)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0005,t+dur)};
+  // filtered noise: a burst through a filter whose frequency can glide (f2)
+  const noise=(t,dur,type,f,q,vol,f2,att=.002)=>{const s=ctx.createBufferSource(),b=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=nbuf;
+    b.type=type;b.frequency.setValueAtTime(f,t);if(f2)b.frequency.exponentialRampToValueAtTime(f2,t+dur);b.Q.value=q;env(g,t,vol,att,dur);
+    s.connect(b);b.connect(g);g.connect(out);s.start(t,Math.random()*.5);s.stop(t+dur+.02)};
+  // a body: a sine that drops in pitch, the weight of something landing
+  const thump=(t,f,f2,dur,vol)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+    env(g,t,vol,.003,dur);o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.02)};
+  // a struck metal: inharmonic partials, the higher ones dying first (bells, coins, a glockenspiel)
+  const bell=(t,f,dur,vol,P=[[1,1],[2.76,.45],[5.4,.25],[8.93,.12]])=>{for(const [r,a] of P){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f*r;
+    env(g,t,vol*a,.002,dur/Math.sqrt(r));o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05)}};
+  const COIN=[[1,1],[1.48,.7],[2.37,.5],[3.1,.3]],GLOCK=[[1,1],[2.76,.3],[5.4,.1]];
+  const N=n=>440*Math.pow(2,(n-69)/12);
+  const PUT={
+    queijo:t=>{noise(t,rnd(.06,.09),'lowpass',rnd(600,900),1.5,.35,250);thump(t,rnd(130,160),70,.07,.18)},          // a soft squish
+    carne:t=>{noise(t,.04,'bandpass',rnd(1000,1400),.9,.45);thump(t,rnd(100,130),60,.06,.22)},                         // a flat slap
+    peixe:t=>{noise(t,.09,'bandpass',rnd(1600,2100),3,.4,450);thump(t,rnd(160,200),90,.05,.12)},                       // a wet plop
+    vegetal:t=>{noise(t,.03,'bandpass',rnd(2600,3400),1.6,.3);thump(t,rnd(200,240),120,.035,.12)},                     // a crisp tap
+    ervas:t=>{noise(t,.05,'highpass',rnd(3500,4500),.7,.07);noise(t+rnd(.015,.03),.04,'highpass',rnd(4500,6000),.7,.045)},   // a leaf's rustle
+    doce:t=>{noise(t,.07,'lowpass',rnd(900,1200),2,.3,350);thump(t,rnd(170,200),90,.06,.14)},                          // a soft plop
+    extras:t=>{noise(t,.035,'bandpass',rnd(1800,2400),2,.3);thump(t,rnd(180,220),100,.04,.12)},                        // a small tap
   };
-  const GAP={coin:.11,good:.09,meh:.09,bad:.12,pop:.045,tick:.05};
+  const S={
+    put:(t,cat)=>(PUT[cat]||PUT.extras)(t),
+    coin:t=>{const f=rnd(2900,3300);noise(t,.012,'highpass',5000,.7,.15);bell(t,f,.35,.06,COIN);bell(t+rnd(.05,.08),f*rnd(1.04,1.1),.25,.035,COIN)},
+    good:t=>{const f=rnd(2300,2500);bell(t,f,.7,.09);bell(t+.09,f*1.19,.6,.07);bell(t+.2,f,.5,.045)},                // the door's bell
+    meh:t=>{noise(t,.02,'bandpass',2200,2,.4);noise(t+.06,.03,'bandpass',1500,2,.3);thump(t+.06,140,90,.04,.08)},                                // the door's latch
+    bad:t=>{noise(t,.12,'lowpass',400,1,.5,120);thump(t,90,45,.15,.3);noise(t+.02,.03,'bandpass',1800,2,.12)},        // the door shut hard
+    combo:t=>[84,88,91,96].forEach((n,i)=>bell(t+i*.07,N(n),.9,.07,GLOCK)),
+    save:t=>{[0,.05].forEach(d=>noise(t+d,.025,'bandpass',rnd(2500,3200),3,.3));bell(t+.12,2650,1.1,.07);
+      noise(t+.16,.18,'lowpass',900,1,.18,300,.03);thump(t+.33,120,70,.06,.15)},                                       // keys, the bell, the drawer
+    tick:t=>noise(t,.008,'highpass',rnd(5000,6500),1,.12),
+    win:t=>[72,76,79,84].forEach((n,i)=>bell(t+i*.1,N(n+12),i===3?1.4:.6,.07,GLOCK)),
+    lose:t=>[79,76,72].forEach((n,i)=>bell(t+i*.16,N(n),i===2?1.2:.5,.08,[[1,1],[2,.2]])),
+    record:t=>{S.win(t);[96,100,103,108].forEach((n,i)=>bell(t+.5+i*.06,N(n),.8,.05,GLOCK));for(let i=0;i<6;i++)S.coin(t+.5+i*.08)},
+    star:t=>{bell(t,N(91),1.6,.07);bell(t+.12,N(96),1.8,.06)},
+    prize:t=>{for(let i=0;i<14;i++)S.coin(t+i*rnd(.04,.07))},
+  };
+  const GAP={coin:.11,good:.15,meh:.12,bad:.2,put:.04,tick:.05};
   return {on,set:v=>{try{localStorage.setItem('pm-sfx',v?'1':'0')}catch(_){}},
-    play(k){if(!on()||!init())return;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime;if(GAP[k]&&last[k]&&t-last[k]<GAP[k])return;last[k]=t;try{S[k](t+.01)}catch(_){}}}})();
+    play(k,arg){if(!on()||!init())return;if(ctx.state==='suspended')ctx.resume();const t=ctx.currentTime;if(GAP[k]&&last[k]&&t-last[k]<GAP[k])return;last[k]=t;try{S[k](t+.01,arg)}catch(_){}},
+    render(c,list){wire(c);for(const [k,at,arg] of list)S[k](at,arg)}}})();   // tools/sfx_preview.js: the sounds into an OfflineAudioContext
 /* A burst of pixel sparks at an element (a new combo, a new record) */
 function sparkle(el,n=14){if(!el)return;const R=el.getBoundingClientRect(),cx=R.left+R.width/2,cy=R.top+R.height/2;
   for(let i=0;i<n;i++){const d=document.createElement('i');d.className='spark';const a=Math.PI*2*i/n+Math.random()*.4,L=50+Math.random()*60;
