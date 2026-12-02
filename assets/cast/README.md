@@ -21,3 +21,11 @@ Start a fresh branch from updated main. Load the new sheets behind PM_DEV after 
 ## Guests (in the game since 0.04l)
 
 Extra customer looks in the same format (walk.png and seated.png), handed out by `guestLook()` in index.html, not like the 21 regulars: 22 the wizard and 23 the goth (2.5% of people each); the VIPs, by nickname only: 24 vipspeed (from 3 stars), 25 captain, 26 redsuit, 27 goldline (from 4 stars), 28 bow, 29 moustache (from 5 stars). See `VIPS` for how often each visits.
+
+## Christmas guests (in the game since 0.05a)
+
+Five more looks in the same format, from the Christmas pack v2 (its folders were named by role): 30 Santa (`santa`), 31 the holly elf (`holly-elf`), 32 the pine elf (`pine-elf`), 33 the reindeer guest (`reindeer-guest`), 34 the green monster hoodie (`monster-hoodie`, "Capuz Traquina"; it replaced a first green guest). Seasonal: they come only from 1 November to 31 January (`XMAS_ON()` in index.html, by the player's own date): Santa visits our pizzeria once a day after `XMAS_SANTA` (35%) of the day; the elves and the reindeer guest are `XMAS_P` (3%) of the people each, the hoodie half of that.
+
+## Visitors (in the game since 0.1e, for everyone since 0.1f)
+
+Five more looks in the same format, from the visitors pack v9 (the idol from v10) (its folders were named by role): 35 the mobster (`mobster`), 36 the yakuza (`yakuza`), 37 the soldier (`soldier`), 38 Lin (`lin`), 39 the idol (`idol`). `VISIT_P` (1.5%) of the people each. The same pack redrew 29, the moustache VIP. Their outlines were cleaned on arrival (side views showed loose dark dots): dark pixels sticking out of the outline removed, dark specks inside the clothes evened out, and the gaps in the outline filled with its own colour. The idol comes from pack v10, redrawn with a lighter chin, cleaned the same way.
