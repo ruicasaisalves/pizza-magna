@@ -24,14 +24,15 @@ async function page(b, viewport, scale) {
   await p.goto(GAME); await p.waitForTimeout(1500 / K);
   const cdp = await ctx.newCDPSession(p); await cdp.send('Animation.enable'); await cdp.send('Animation.setPlaybackRate', { playbackRate: K });
   // a quiet start: names given, no intro, an empty bench
-  await p.evaluate(() => { ACT.quickstart(); closeModal(); const tt = $('#toast'); if (tt) tt.hidden = true });
+  await p.evaluate(() => { ACT.quickstart(); try { TUT.end(false) } catch (e) {} closeModal(); const tt = $('#toast'); if (tt) tt.hidden = true });   // no tutorial over the pictures
   return { p, cdp, W: ms => p.waitForTimeout(ms / K) };
 }
 // grab the box of an element, in a loop, until stop(); returns the folder of frames and their times (page seconds)
 function recorder({ p, cdp }, sel, scale) {
   const dir = fs.mkdtempSync(path.join(TMP, 'f-')), times = []; let on = true, n = 0;
   const loop = (async () => {
-    await p.addStyleTag({ content: '.rzoom{display:none!important}' });   // no zoom buttons over the room or the map
+    await p.addStyleTag({ content: '.rzoom{display:none!important} #hdr,#nav{visibility:hidden!important}' });   // no zoom buttons over the room or the map, no sticky header or bar over the recorded box
+    await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(100);   // scrolled, the sticky header sat over the room's top
     const r = await p.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left + scrollX, y: b.top + scrollY, width: b.width, height: b.height } }, sel);
     while (on) {
       const t = Date.now(), s = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale } });
@@ -62,12 +63,13 @@ function toGif({ dir, times }, name, fps, w, hold = 0) {
     const tap = async (x, y, ms) => { const pt = await p.evaluate(([x, y]) => { const r = $('#pz').getBoundingClientRect(); return [r.left + (PCX + x * PR) / BW * r.width, r.top + (PCY + y * PR) / BH * r.height] }, [x, y]); await p.mouse.click(pt[0], pt[1]); await W(ms) };
     const ring = (n, r, o = 0) => Array.from({ length: n }, (_, i) => [r * Math.cos(o + i / n * 6.283), r * Math.sin(o + i / n * 6.283)]);
     const stop = recorder(g, '#pz', 2); await W(600);
-    for (const [x, y] of [[0, 0], ...ring(5, .36, .3), ...ring(8, .63, 0)]) await tap(x, y, 80);
-    await pick('pepperoni', 0); for (const [x, y] of [...ring(5, .3, .6), ...ring(9, .6, .2)]) await tap(x, y, 90);
-    await pick('cogumelos', 0); for (const [x, y] of ring(6, .47, 1)) await tap(x, y, 90);
-    await pick('jalapenos', 0); for (const [x, y] of [...ring(4, .18, .3), ...ring(6, .68, .7)]) await tap(x, y, 90);
-    await pick('manjericao', 0); for (const [x, y] of ring(5, .42, .1)) await tap(x, y, 110);
-    await W(1800);
+    // a calm pace (since 0.1g): a piece every ~0.3 s and a pause before each new topping, so it reads like someone cooking
+    const TAP = 300, PAUSE = 700;
+    for (const [x, y] of [[0, 0], ...ring(5, .36, .3), ...ring(8, .63, 0)]) await tap(x, y, TAP);
+    await W(PAUSE); await pick('pepperoni', 0); for (const [x, y] of [...ring(5, .3, .6), ...ring(9, .6, .2)]) await tap(x, y, TAP);
+    await W(PAUSE); await pick('cogumelos', 0); for (const [x, y] of ring(6, .47, 1)) await tap(x, y, TAP);
+    await W(PAUSE); await pick('manjericao', 0); for (const [x, y] of ring(5, .42, .1)) await tap(x, y, TAP + 50);
+    await W(2500);
     await p.evaluate(() => { const tt = $('#toast'); if (tt) tt.hidden = true; ACT.clear() }); await W(400);
     toGif(await stop(), 'gif-pizza.gif', 20, 360);
     await p.context().close();
