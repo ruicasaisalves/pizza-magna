@@ -1075,7 +1075,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1g';
+const VERSION='0.1h';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -1522,7 +1522,7 @@ function menuHTML(){
   return `<div class="stack"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${t('menu.house')}</h2><p class="sub">${t(ADV.on()?'menu.lead':'menu.lead.easy')}</p></div>${(state.hist||[]).length?`<button class="btn sm" data-tab-go="hist">${t('hist.btn')}</button>`:''}</div>
   <div class="menu-list">${(()=>{const W=ADV.on()?menuShares():{A:state.menu.map(p=>analyze(p))};return state.menu.map((p,i)=>{const a=W.A[i];const margin=p.price-a.cost;return `<div class="card mcard">
     <canvas data-pz="${p.id}"></canvas>
-    <div><h3>${esc(p.name)}</h3><div class="price"><button data-act="pdn" data-id="${p.id}" aria-label="${t('menu.pdn')}" ${state.tier===1?'disabled':''}>−</button><b>${eur(p.price)}</b><button data-act="pup" data-id="${p.id}" aria-label="${t('menu.pup')}" ${state.tier===1?'disabled':''}>+</button></div>${state.tier===1?`<span class="dctext">${t('mg.prices')}</span>`:''}
+    <div><h3>${esc(p.name)}</h3><div class="price"><button data-act="pdn" data-id="${p.id}" aria-label="${t('menu.pdn')}" ${mgrPrices()?'disabled':''}>−</button><b>${eur(p.price)}</b><button data-act="pup" data-id="${p.id}" aria-label="${t('menu.pup')}" ${mgrPrices()?'disabled':''}>+</button></div>${mgrPrices()?`<span class="dctext">${t('mg.prices')}</span>`:''}
       ${ADV.on()?`<canvas class="dcurve" data-dc="${p.id}" aria-label="${esc(t('menu.dc.lbl'))}"></canvas><span class="dctext" data-dct="${p.id}"></span>`:''}
       <dl class="kv"><dt>${t('k.q')}</dt><dd style="color:${qColor(a.q)}">${a.q}</dd><dt>${t('menu.cost')}</dt><dd>${eur(a.cost)}</dd><dt>${t('menu.margin')}</dt><dd style="color:${margin>0?'var(--good)':'var(--bad)'}">${eur(margin)}</dd>${ADV.on()?`<dt>${t('menu.fair')}</dt><dd>${eur(suggestPrice(a))}</dd>`:''}</dl>${ADV.on()?whoHTML(i,W):''}${margin<0?`<p class="sub" style="color:var(--bad);font-weight:700;margin:0 0 6px">${t('menu.loss',{x:eur(-margin)})}</p>`:''}
       <div class="mbtns"><button class="btn sm" data-act="edit" data-id="${p.id}">${t('menu.edit1')}</button>${[['share','download','share.btn'],['recshare','share','rec.btn'],['rm','clear','menu.remove']].map(([a,ic,k])=>`<button class="btn sm ibtn${a==='rm'?' danger':''}" data-act="${a}" data-id="${p.id}" title="${esc(t(k))}" aria-label="${esc(t(k))}">${icon(ic)}</button>`).join('')}</div>
@@ -2556,6 +2556,8 @@ const SHOP=[
   {id:'ads',get n(){return t('shop.ads')},get d(){return t('shop.ads.d')},cost:()=>120,ok:()=>!state.ads,lvl:()=>t(state.ads?'shop.ads.on':'shop.ads.l'),buy:()=>{state.ads=true}}
 ];
 // the team and today's candidates; with the manager in charge (tier 1) the manager hires, so only the team shows
+// the manager (tier 1) sets the prices, so the Menu's price buttons are off; not during the tutorial, whose price step needs them
+function mgrPrices(){let tut=false;try{tut=TUT.on}catch(_){}return state.tier===1&&!tut}
 function personRow(p,btn){return `<div class="cshop">${staffFace(p)}<span style="flex:1"><b>${esc(p.n)}</b> <small class="sub">· ${t('staff.'+p.r+(STAFF_WOMEN.has(p.n)?'.f':''))} · <span style="white-space:nowrap">${t('staff.wage',{w:eur(p.w)})}</span></small><br><small style="white-space:nowrap">${t('staff.sp')} <b class="num">${p.sp}/5</b></small> · <small style="white-space:nowrap">${t('staff.sk.'+p.r)} <b class="num">${p.sk}/5</b></small></span>${btn}</div>`}
 /* A staff member's face in the Shop's Team card: the head and shoulders of their cast figure's front frame
    (cooks/NN/idle.png, or the first frame of waiters/NN/service.png), 24x26 px drawn at twice the size */
