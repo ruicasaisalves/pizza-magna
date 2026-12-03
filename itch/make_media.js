@@ -183,9 +183,12 @@ const save = (name, url) => fs.writeFileSync(path.join(OUT, name), Buffer.from(u
   await p.evaluate(() => { state.tier = 3 }); await shot(2, 'menu');
   await p.evaluate(() => { state.tier = 1 });
   await p.evaluate(() => { closeModal(); state.tab = 'dia'; render() }); await p.waitForTimeout(1500);
-  await p.click('[data-act=open]'); await p.waitForTimeout(500); await p.click('[data-act=speed][data-v="4"]').catch(() => {}); await p.waitForTimeout(6500);
+  // the dinner rush, not the close (since 0.1g the day lasts 26 s at x1): jump to 18:00 and let the room play a moment
+  const prices = await p.evaluate(() => state.menu.map(m => { const o = m.price; m.price = Math.max(7, Math.round(m.price - 2)); return o })); await p.evaluate(() => render());
+  await p.click('[data-act=open]'); await p.waitForTimeout(300); await p.evaluate(() => { let n = 0; while (anim && anim.t < 15 && n++ < 9000) step(.05) }); await p.waitForTimeout(1500);
   await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300);
   await p.screenshot({ path: path.join(OUT, 'shot-3.png') });
+  await p.evaluate(pr => state.menu.forEach((m, i) => m.price = pr[i]), prices);   // the other pictures keep the menu's prices
   // embed background (behind itch's Run game button), 960x640: the room at the dinner rush, doubled, with the logo on top
   await p.evaluate(() => { try { anim = null } catch (e) {} closeModal(); state.tab = 'dia'; render() }); await p.waitForTimeout(800);
   await p.click('[data-act=open]'); await p.waitForTimeout(300);
