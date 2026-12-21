@@ -1079,7 +1079,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1j';
+const VERSION='0.1i';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -1104,14 +1104,16 @@ function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&s.v
   return null}
 
 /* ================= THE OVEN ================= */
-/* Baking (since 0.1j) is up to the player: p.bake is the time in the oven, in minutes; without it (a new pizza, an old
+/* On hold: OVEN_ON=false hides the bench's button and ignores p.bake, so the game plays as if there were no oven
+   (docs/ideas.md). With it on, baking is up to the player: p.bake is the time in the oven, in minutes; without it (a new pizza, an old
    save, or "let the cooks bake it") the cooks bake it and the quality doesn't change. The right time, bakeIdeal(),
    depends on the dough and how full the pizza is, so a baked pizza that then gets many more toppings turns out raw.
    doneness() = time / right time: 1 is just right. */
+const OVEN_ON=false;
 const BAKE_MIN={fina:6,napo:7,integral:8,sem_gluten:7,lenta:8,alta:11,recheado:10};
 const BAKE_LOOK=[['raw',.62,-16],['under',.87,-6],['good',1.13,5],['over',1.4,-6],['burnt',Infinity,-20]];   // up to this doneness: quality
 const bakeIdeal=p=>BAKE_MIN[p.dough]+clamp((p.pieces.reduce((n,x)=>n+portion(x),0)-20)*.05,-1,4);
-const doneness=p=>p.bake?p.bake/bakeIdeal(p):null;
+const doneness=p=>OVEN_ON&&p.bake?p.bake/bakeIdeal(p):null;
 const bakeOf=p=>{const r=doneness(p);return r==null?null:BAKE_LOOK.find(b=>r<=b[1])};
 // the colour the oven gives, drawn over a composed pizza (r: doneness): pale dough before, blisters near the point, then brown and black
 function paintBake(c,r){
@@ -1304,7 +1306,7 @@ function composePizza(p){
   p.pieces.forEach(x=>spr(c,pieceKey(x),PR+x.x*PR,PR+x.y*PR));   // in the order they were put: the last one sits on top
   c.restore();
   spr(c,'crust_'+p.dough,PR,PR);
-  if(p.bake)paintBake(c,doneness(p));
+  if(OVEN_ON&&p.bake)paintBake(c,doneness(p));
   return cv;
 }
 function drawMini(cv,p,size){const c=fitCanvas(cv,size,size);c.clearRect(0,0,size,size);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(composePizza(p),0,0,size,size)}
@@ -1414,7 +1416,7 @@ function kitchenHTML(){
     <div class="bench">
       <div class="stage"><canvas id="pz" width="${BW}" height="${BH}" aria-label="${t('k.canvas')}"></canvas>
         ${state.zoom?'<div id="zbar"></div>':`<div class="hint">${t('k.hint')}</div>`}
-        <div class="tools${PHONE?' ptools':''}">${PHONE?'<div class="tl">':''}${toolBtn('quicksave',t('k.quicksave'),'save')} ${toolBtn('bake',t('k.bake'),'bake')}${PHONE?'</div><div class="tc">':''}
+        <div class="tools${PHONE?' ptools':''}">${PHONE?'<div class="tl">':''}${toolBtn('quicksave',t('k.quicksave'),'save')}${OVEN_ON?' '+toolBtn('bake',t('k.bake'),'bake'):''}${PHONE?'</div><div class="tc">':''}
           ${toolBtn('zoom',t(state.zoom?'k.unzoom':'k.zoom'),state.zoom?'zoomout':'zoomin',`aria-pressed="${!!state.zoom}"`)}
           ${toolBtn('rotate',t('k.rotate',{x:ING[state.sel].n}),'rotate',`${canRotate(state.sel)?'':'hidden'} title="${esc(t('k.rotatetip'))}"`)}
           ${toolBtn('undo',t('k.undo'),'undo')}${PHONE?'</div><div class="tr">':''}
