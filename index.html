@@ -150,7 +150,7 @@ html.phone .stage{gap:6px}
 .zlcd{font-family:Silkscreen,monospace;font-size:.85rem;background:radial-gradient(ellipse at 30% 20%,#f4f2ec,#dedad0);color:#1f4f8f;border:2px solid var(--wood-deep);box-shadow:inset 1px 1px 0 #fff;padding:5px 12px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;justify-content:center}
 /* phone tools: zoom, rotate and undo in the middle; the bin alone in the right corner, away from undo */
 .tools.ptools{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;width:100%}
-.ptools .tl{grid-column:1;justify-self:start}
+.ptools .tl{grid-column:1;justify-self:start;display:flex;gap:6px}
 .ptools .tc{grid-column:2;display:flex;gap:6px}
 .ptools .tr{grid-column:3;justify-self:end}
 /* mini pantry (phone): a row of group tabs and a strip of topping pictures, two rows high, scrolling sideways */
@@ -498,6 +498,8 @@ en:{
   'n.mono':'Dull, only one topping','q.mono':'A bit boring.',
   'q.many':'It had everything and tasted of nothing.',
   'n.uneven':'Unevenly spread','q.uneven':'Half the slice was empty.',
+  'n.bake.raw':'Still raw','q.bake.raw':'The middle was raw dough.','n.bake.under':'Needs more time in the oven','q.bake.under':'It needed a few more minutes in the oven.','n.bake.good':'Baked just right','n.bake.over':'Too long in the oven','q.bake.over':'The crust was a bit too dark.','n.bake.burnt':'Burnt','q.bake.burnt':'It was charcoal. Actual charcoal.',
+  'k.bake':'Bake','ov.title':'The wood oven','ov.lead':'Take it out when it looks ready. A thick dough or a loaded pizza needs longer.','ov.out':'Take it out!','ov.keep':'Keep it','ov.again':'Bake another','ov.cooks':'Let the cooks bake it','ov.q':'Quality {x}.','ov.r.raw':'Raw!','ov.r.under':'A little pale.','ov.r.good':'Just right!','ov.r.over':'A little too dark.','ov.r.burnt':'Burnt!',
   'n.grated':'Grated toppings spread the flavour','n.dfit':'The dough ({x}) suits these toppings','n.dmis':'The dough ({x}) doesn\'t suit these toppings','q.dmis':'The base didn\'t go with it.','n.sfit':'The sauce ({x}) goes well with these toppings','n.smis':'The sauce ({x}) clashes with these toppings','q.smis':'That sauce was all wrong for it.',
   'n.combo':'Combo: {x}','n.clash':'Clash: {x}',
   'k.canvas':'Pizza being made','k.hint':'Pick a topping, choose whole or chopped, then tap or drag over the pizza',
@@ -585,6 +587,8 @@ pt:{
   'n.mono':'Monótona, só um ingrediente','q.mono':'Um bocado aborrecida.',
   'q.many':'Tinha de tudo e não sabia a nada.',
   'n.uneven':'Mal distribuída','q.uneven':'Metade da fatia estava vazia.',
+  'n.bake.raw':'Ainda está crua','q.bake.raw':'O meio estava cru.','n.bake.under':'Precisa de mais forno','q.bake.under':'Faltavam-lhe uns minutos de forno.','n.bake.good':'Cozida no ponto','n.bake.over':'Tempo a mais no forno','q.bake.over':'O bordo estava escuro demais.','n.bake.burnt':'Queimada','q.bake.burnt':'Aquilo era carvão. Carvão a sério.',
+  'k.bake':'Cozer','ov.title':'O forno a lenha','ov.lead':'Tira-a quando parecer pronta. Uma massa alta ou uma pizza carregada precisa de mais tempo.','ov.out':'Tirar do forno!','ov.keep':'Fica assim','ov.again':'Cozer outra','ov.cooks':'Deixar com os cozinheiros','ov.q':'Qualidade {x}.','ov.r.raw':'Crua!','ov.r.under':'Um pouco pálida.','ov.r.good':'No ponto!','ov.r.over':'Um pouco escura.','ov.r.burnt':'Queimada!',
   'n.grated':'O ralado espalha o sabor','n.dfit':'A massa ({x}) combina com estes ingredientes','n.dmis':'A massa ({x}) não combina com estes ingredientes','q.dmis':'A massa não tinha nada a ver.','n.sfit':'O molho ({x}) vai bem com estes ingredientes','n.smis':'O molho ({x}) choca com estes ingredientes','q.smis':'Aquele molho não tinha nada a ver.',
   'n.combo':'Combo: {x}','n.clash':'Choque: {x}',
   'k.canvas':'Pizza em preparação','k.hint':'Escolhe um ingrediente, inteiro ou picado, e toca ou arrasta sobre a pizza',
@@ -1075,7 +1079,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1i';
+const VERSION='0.1j';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -1098,6 +1102,32 @@ function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&s.v
   // chef, pizzas and combos and starts the restaurant on day 1 (the bench never changed day, money or the room)
   if(!SANDBOX)try{const s=JSON.parse(localStorage.getItem('massa-mestra-sandbox-v1'));if(s&&s.v===1){s.seenIntro=false;s.tab='cozinha';return unpackState(s)}}catch(e){}
   return null}
+
+/* ================= THE OVEN ================= */
+/* Baking (since 0.1j) is up to the player: p.bake is the time in the oven, in minutes; without it (a new pizza, an old
+   save, or "let the cooks bake it") the cooks bake it and the quality doesn't change. The right time, bakeIdeal(),
+   depends on the dough and how full the pizza is, so a baked pizza that then gets many more toppings turns out raw.
+   doneness() = time / right time: 1 is just right. */
+const BAKE_MIN={fina:6,napo:7,integral:8,sem_gluten:7,lenta:8,alta:11,recheado:10};
+const BAKE_LOOK=[['raw',.62,-16],['under',.87,-6],['good',1.13,5],['over',1.4,-6],['burnt',Infinity,-20]];   // up to this doneness: quality
+const bakeIdeal=p=>BAKE_MIN[p.dough]+clamp((p.pieces.reduce((n,x)=>n+portion(x),0)-20)*.05,-1,4);
+const doneness=p=>p.bake?p.bake/bakeIdeal(p):null;
+const bakeOf=p=>{const r=doneness(p);return r==null?null:BAKE_LOOK.find(b=>r<=b[1])};
+// the colour the oven gives, drawn over a composed pizza (r: doneness): pale dough before, blisters near the point, then brown and black
+function paintBake(c,r){
+  const over=(a,col)=>{if(a<=0)return;c.save();c.globalCompositeOperation='source-atop';c.globalAlpha=Math.min(1,a);c.fillStyle=col;c.fillRect(0,0,PZ,PZ);c.restore()};
+  const rim=(a,col)=>{if(a<=0)return;c.save();c.globalCompositeOperation='source-atop';c.globalAlpha=Math.min(1,a);c.strokeStyle=col;c.lineWidth=PR*.17;c.beginPath();c.arc(PR,PR,PR*.92,0,7);c.stroke();c.restore()};
+  over((1-r)*.3,'#fff3dc');rim((1-r)*.75,'#f7e6c2');
+  let s=77;const rnd=()=>(s=s*16807%2147483647)/2147483647;c.save();c.globalCompositeOperation='source-atop';
+  for(let i=0;i<90;i++){const at=.8+rnd()*.7,crust=rnd()<.6,a=rnd()*6.283,d=crust?PR*(.86+rnd()*.12):PR*.82*Math.sqrt(rnd()),w=1+Math.floor(rnd()*3),h=1+Math.floor(rnd()*2);
+    if(r<at||(!crust&&at<1.1))continue;c.fillStyle=r>at+.35?'rgba(28,14,6,.85)':'rgba(120,62,20,.6)';c.fillRect(Math.round(PR+Math.cos(a)*d),Math.round(PR+Math.sin(a)*d),w,h)}
+  c.restore();
+  // toasting multiplies the colours (so it never looks paler), then the pizza's own outline is kept
+  const cp=document.createElement('canvas');cp.width=cp.height=PZ;cp.getContext('2d').drawImage(c.canvas,0,0);
+  const toast=(a,col,ring)=>{if(a<=0)return;c.save();c.globalCompositeOperation='multiply';c.globalAlpha=Math.min(1,a);c.fillStyle=c.strokeStyle=col;
+    if(ring){c.lineWidth=PR*.17;c.beginPath();c.arc(PR,PR,PR*.92,0,7);c.stroke()}else c.fillRect(0,0,PZ,PZ);c.restore()};
+  toast((r-.88)*2.2,'#c07a3c',1);toast((r-1.05)*2.5,'#b0713c');toast((r-1.3)*2,'#5a3a2a');
+  c.save();c.globalCompositeOperation='destination-in';c.drawImage(cp,0,0);c.restore()}
 
 /* ================= PIZZA ANALYSIS ================= */
 /* How well the dough and the sauce suit the toppings (FIT): each has a small base (FIT_BASE) and points by what is on
@@ -1157,6 +1187,7 @@ function analyze(p){
   const combos=COMBOS.filter(c=>c.req.every(has));
   const segMod={estudante:0,familia:0,turista:0,gourmet:0};
   for(const c of combos){q+=c.q;for(const k in c.seg)segMod[k]+=c.seg[k];notes.push(c.q>=0?['combo',t('n.combo',{x:c.n})]:['bad',t('n.clash',{x:c.n}),c.quote])}
+  const bk=n>0&&bakeOf(p);if(bk){q+=bk[2];notes.push([bk[0]==='good'?'good':'bad',t('n.bake.'+bk[0]),bk[0]==='good'?undefined:t('q.bake.'+bk[0])])}   // baked by the player
   if(n>0)q+=sup().q;   // the supplier's quality
   q=clamp(Math.round(q),0,100);
   const cost=D.c+S.c+cost0;
@@ -1273,6 +1304,7 @@ function composePizza(p){
   p.pieces.forEach(x=>spr(c,pieceKey(x),PR+x.x*PR,PR+x.y*PR));   // in the order they were put: the last one sits on top
   c.restore();
   spr(c,'crust_'+p.dough,PR,PR);
+  if(p.bake)paintBake(c,doneness(p));
   return cv;
 }
 function drawMini(cv,p,size){const c=fitCanvas(cv,size,size);c.clearRect(0,0,size,size);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(composePizza(p),0,0,size,size)}
@@ -1360,6 +1392,7 @@ function bookHTML(){   // found combos first, newest on top; the rest stay hidde
   return [...found,...COMBOS.filter(c=>!state.discovered.includes(c.id))].map(c=>{const k=state.discovered.includes(c.id);const req=c.req.map(r=>r.startsWith('s:')?t('k.book.sauce',{x:SAUCES[r.slice(2)].n.toLowerCase()}):ING[r].n).join(' + ');return k?`<li><b>${c.q<0?t('k.clash'):''}${esc(c.n)}</b>${esc(req)}</li>`:`<li class="unk"><b>???</b>${t('k.book.unk',{n:c.req.length})}</li>`}).join('');}
 /* Small line icons: bench tools (phone) and the cut buttons of the zoom bar */
 const ICO={
+  bake:'<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.5-6.5C10 8.5 10.5 10 10.5 11.5 12 9.5 12.5 6 12 3z"/>',
   zoomin:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/>',
   zoomout:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5"/>',
   rotate:'<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
@@ -1381,7 +1414,7 @@ function kitchenHTML(){
     <div class="bench">
       <div class="stage"><canvas id="pz" width="${BW}" height="${BH}" aria-label="${t('k.canvas')}"></canvas>
         ${state.zoom?'<div id="zbar"></div>':`<div class="hint">${t('k.hint')}</div>`}
-        <div class="tools${PHONE?' ptools':''}">${PHONE?'<div class="tl">':''}${toolBtn('quicksave',t('k.quicksave'),'save')}${PHONE?'</div><div class="tc">':''}
+        <div class="tools${PHONE?' ptools':''}">${PHONE?'<div class="tl">':''}${toolBtn('quicksave',t('k.quicksave'),'save')} ${toolBtn('bake',t('k.bake'),'bake')}${PHONE?'</div><div class="tc">':''}
           ${toolBtn('zoom',t(state.zoom?'k.unzoom':'k.zoom'),state.zoom?'zoomout':'zoomin',`aria-pressed="${!!state.zoom}"`)}
           ${toolBtn('rotate',t('k.rotate',{x:ING[state.sel].n}),'rotate',`${canRotate(state.sel)?'':'hidden'} title="${esc(t('k.rotatetip'))}"`)}
           ${toolBtn('undo',t('k.undo'),'undo')}${PHONE?'</div><div class="tr">':''}
@@ -1408,6 +1441,35 @@ function kitchenHTML(){
   </section>`;
 }
 
+/* The oven window: the pizza on the oven floor, browning as the minutes pass (a minute is BAKE_MS), with the fire
+   behind and smoke once it is past the point. No hint of the right time: the player goes by the look. */
+const BAKE_MS=800;
+const OVEN={run:0,
+  open(){const d=state.draft;if(d.pieces.length<3){toast(t('k.needmore'));return}
+    modal(`<h2>${t('ov.title')}</h2><p class="sub" style="margin:0">${t('ov.lead')}</p>
+      <canvas id="ovcv" width="220" height="200" style="width:100%;max-width:440px;display:block;margin:0 auto;image-rendering:pixelated;border:4px solid var(--wood-deep)"></canvas>
+      <div id="ovres" style="text-align:center;min-height:3.2em"><b class="num" id="ovt" style="font-size:1.7rem"></b><div class="sub" id="ovmsg"></div></div>
+      <div class="row" style="justify-content:center" id="ovbtn"><button class="btn primary big" data-act="ovenout">${t('ov.out')}</button></div>`);
+    this.start()},
+  start(){const d=state.draft,id=++this.run,base=composePizza({...d,bake:undefined}),ideal=bakeIdeal(d),t0=performance.now();this.min=0;
+    $('#ovmsg').textContent='';$('#ovbtn').innerHTML=`<button class="btn primary big" data-act="ovenout">${t('ov.out')}</button>`;$('#ovbtn button').focus();
+    const f=ts=>{if(id!==this.run||!$('#ovcv')||$('#modal').hidden)return;this.min=Math.max(0,ts-t0)/BAKE_MS;
+      this.draw(base,this.min/ideal,ts);$('#ovt').textContent=this.clock(this.min);
+      if(this.min/ideal>2){this.out();return}   // forgotten: charcoal
+      requestAnimationFrame(f)};requestAnimationFrame(f)},
+  clock:m=>`${Math.floor(m)}:${String(Math.floor(m%1*60)).padStart(2,'0')}`,
+  draw(base,r,ts){const c=$('#ovcv').getContext('2d'),W=220,H=200,k=Math.floor(ts/110);c.imageSmoothingEnabled=false;
+    for(let y=0;y<H;y+=20)for(let x=-20;x<W;x+=40){const o=(y/20%2)*20,g=(x*7+y*13)%23;c.fillStyle=`rgb(${92+g},${48+g*.5|0},${30+g*.3|0})`;c.fillRect(x+o,y,40,20);c.fillStyle='#2f150b';c.fillRect(x+o,y,40,1);c.fillRect(x+o,y,1,20)}   // the oven floor
+    for(let i=0;i<44;i++){const h=10+((i*37+k*(5+i%3*3))%19);[['#c8321a',1],['#ff8a2a',.66],['#ffe066',.33]].forEach(([col,m])=>{c.fillStyle=col;c.fillRect(i*5,0,5,Math.round(h*m))})}   // the fire, at the back
+    const g=c.createRadialGradient(110,0,10,110,0,170);g.addColorStop(0,'rgba(255,150,50,.35)');g.addColorStop(1,'rgba(20,6,0,.45)');c.fillStyle=g;c.fillRect(0,0,W,H);
+    const cv=document.createElement('canvas');cv.width=cv.height=PZ;const x=cv.getContext('2d');x.drawImage(base,0,0);paintBake(x,r);
+    const X=Math.round((W-PZ)/2),Y=H-PZ-4;c.fillStyle='rgba(15,5,0,.45)';c.beginPath();c.ellipse(W/2+3,Y+PR+4,PR+1,PR,0,0,7);c.fill();c.drawImage(cv,X,Y);
+    const a=r<1.1?Math.max(0,(r-.75))*.5:Math.min(.75,(r-1)*1.3),col=r<1.13?'#fff':'#3a3230';   // steam, then dark smoke
+    for(let i=0;i<9;i++){const q=((ts/1400+i*.37)%1);c.globalAlpha=a*(1-q);c.fillStyle=col;const s=4+Math.round(q*9);c.fillRect(Math.round(40+i*16+Math.sin(ts/400+i)*5),Math.round(150-q*140),s,s)}c.globalAlpha=1},
+  out(){const d=state.draft;if(!this.min)return;this.run++;d.bake=Math.round(this.min*100)/100;const b=bakeOf(d);track('bake-'+b[0]);
+    drawDraft();updateAnalysis();save();
+    $('#ovmsg').innerHTML=`<b style="color:var(${b[0]==='good'?'--good':'--bad'})">${esc(t('ov.r.'+b[0]))}</b> ${esc(t('ov.q',{x:(b[2]>0?'+':'−')+Math.abs(b[2])}))}`;
+    $('#ovbtn').innerHTML=`<button class="btn primary" data-act="ovenkeep">${t('ov.keep')}</button><button class="btn" data-act="ovenagain">${t('ov.again')}</button><button class="btn ghost" data-act="ovencooks">${t('ov.cooks')}</button>`}};
 /* ---- the pizza bench: a 320x200 logical screen, scaled by whole numbers ---- */
 // normal bench 320x200 (pizza + bowls + LCD); zoom: only the pizza, as wide as the screen, with the controls as text below
 let BW=320,BH=222,PX=12,PY=37,OY=22;   // OY: strip on top for the pizza's name                         // pizza top-left on the bench
@@ -2956,12 +3018,12 @@ function importSave(file){
   fr.readAsText(file);
 }
 /* ================= RECIPES: LINK, FILE, IMPORT ================= */
-/* A recipe travels as a code: JSON {n,d,s,c,h,p} (name, dough, sauce, original chef and pizzeria, packed pieces),
+/* A recipe travels as a code: JSON {n,d,s,c,h,b,p} (name, dough, sauce, original chef and pizzeria, baking time, packed pieces),
    deflated when the browser can, then base64url. "1…" = deflated, "0…" = plain. In a link: …/#p=<code>. */
 async function zip(bytes,mode){const st=new Blob([bytes]).stream().pipeThrough(mode?new CompressionStream('deflate-raw'):new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}
 async function recipeCode(p,name){
   const from=authorOf(p);   // the author stays until someone changes the recipe
-  const raw=new TextEncoder().encode(JSON.stringify({n:name,d:p.dough,s:p.sauce,c:from.c,h:from.s,p:packPieces(p.pieces)}));
+  const raw=new TextEncoder().encode(JSON.stringify({n:name,d:p.dough,s:p.sauce,c:from.c,h:from.s,b:p.bake,p:packPieces(p.pieces)}));
   if(window.CompressionStream)try{return '1'+b64u.enc(await zip(raw,1))}catch(_){}
   return '0'+b64u.enc(raw)}
 async function readRecipe(text){
@@ -2970,7 +3032,7 @@ async function readRecipe(text){
   let raw=b64u.dec(code.slice(1));if(code[0]==='1')raw=await zip(raw,0);else if(code[0]!=='0')throw 0;
   const o=JSON.parse(new TextDecoder().decode(raw));
   const pieces=unpackPieces(o.p,300);if(!pieces.length)throw 0;
-  return {name:String(o.n||'Pizza').slice(0,28),dough:DOUGHS[o.d]?o.d:'napo',sauce:SAUCES[o.s]?o.s:'tomate',pieces,
+  return {name:String(o.n||'Pizza').slice(0,28),dough:DOUGHS[o.d]?o.d:'napo',sauce:SAUCES[o.s]?o.s:'tomate',bake:o.b>0?Math.min(+o.b,40):undefined,pieces,
     from:{c:String(o.c||'?').slice(0,24),s:String(o.h||'').slice(0,32)}}}
 const recipeLink=code=>location.href.split('#')[0]+'#p='+code;
 const slug=n=>(n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'pizza');
@@ -3231,8 +3293,8 @@ function savePizza(stay){
     const ex=d.editing&&state.menu.find(p=>p.id===d.editing);
     const sign={from:{...authorOf(d)},fromSig:pizzaSig(d)};   // unchanged: the same author; changed: whoever changed it
     let id=ex&&ex.id;
-    if(ex){Object.assign(ex,{name,dough:d.dough,sauce:d.sauce,pieces:d.pieces.map(x=>({...x})),...sign});toast(stay?t('k.quick.updated'):t('k.updated',{x:name}))}
-    else{id=uid();state.menu.push({id,name,dough:d.dough,sauce:d.sauce,pieces:d.pieces.map(x=>({...x})),price:suggestPrice(a),...sign});toast(stay?t('k.quick.added'):t('k.added',{x:name,p:eur(suggestPrice(a))}))}
+    if(ex){Object.assign(ex,{name,dough:d.dough,sauce:d.sauce,bake:d.bake,pieces:d.pieces.map(x=>({...x})),...sign});toast(stay?t('k.quick.updated'):t('k.updated',{x:name}))}
+    else{id=uid();state.menu.push({id,name,dough:d.dough,sauce:d.sauce,bake:d.bake,pieces:d.pieces.map(x=>({...x})),price:suggestPrice(a),...sign});toast(stay?t('k.quick.added'):t('k.added',{x:name,p:eur(suggestPrice(a))}))}
     track(stay?'save-pizza-quick':ex?'save-pizza-edit':'save-pizza');SFX.play('save');
     if(stay){Object.assign(d,{name,editing:id,...sign});save();render();setTimeout(maybeAskInstall,2800);return}
     state.draft={name:t('k.newname'),dough:'napo',sauce:'tomate',pieces:[],editing:null};cleared=null;save();go('menu');   // saved: next time the bench starts a new pizza
@@ -3242,6 +3304,8 @@ function renameDraft(){const d=state.draft;
   modal(`<h2>${t('k.rename')}</h2><div class="field"><input id="rname" maxlength="28" value="${esc(isNewName(d.name)?'':d.name)}" placeholder="${esc(t('k.newname'))}"></div><button class="btn primary big" data-act="renamedraft">${t('k.rename.ok')}</button>`);
   const f=$('#rname');f.focus();f.select()}
 const ACT={
+  bake:()=>OVEN.open(),ovenout:()=>OVEN.out(),ovenagain:()=>OVEN.start(),ovenkeep:()=>closeModal(),
+  ovencooks:()=>{delete state.draft.bake;drawDraft();updateAnalysis();save();closeModal()},
   dough:b=>{state.draft.dough=b.dataset.v;render()},
   sauce:b=>{state.draft.sauce=b.dataset.v;render()},
   cat:b=>{state.cat=b.dataset.v;const pe=$('.pantry');if(pe){pe.innerHTML=pantryHTML();drawIngIcons()}save()},
@@ -3262,7 +3326,7 @@ const ACT={
   renamedraft:()=>{const v=($('#rname').value||'').trim();if(!v){toast(t('k.needname'));return}state.draft.name=v;const f=$('#pname');if(f)f.value=v;closeModal();drawBench();save()},
   pup:b=>{const p=state.menu.find(x=>x.id===b.dataset.id);p.price=Math.min(30,r2(p.price+.5));render()},
   pdn:b=>{const p=state.menu.find(x=>x.id===b.dataset.id);p.price=Math.max(1,r2(p.price-.5));render()},
-  edit:b=>{const p=state.menu.find(x=>x.id===b.dataset.id);state.draft={name:p.name,dough:p.dough,sauce:p.sauce,pieces:p.pieces.map(x=>({...x})),from:p.from,fromSig:p.fromSig,editing:p.id};go('cozinha')},
+  edit:b=>{const p=state.menu.find(x=>x.id===b.dataset.id);state.draft={name:p.name,dough:p.dough,sauce:p.sauce,bake:p.bake,pieces:p.pieces.map(x=>({...x})),from:p.from,fromSig:p.fromSig,editing:p.id};go('cozinha')},
   rm:b=>{if(!b.dataset.armed){b.dataset.armed='1';b.textContent=t('menu.confirm');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=t('menu.remove')}},3000);return}state.menu=state.menu.filter(p=>p.id!==b.dataset.id);if(state.contestEntry===b.dataset.id)state.contestEntry=null;render()},
   open:()=>startDay(false),
   speed:b=>{if(anim){anim.speed=+b.dataset.v;anim.paused=false;$('#dayctl').innerHTML=runCtlHTML()}},
