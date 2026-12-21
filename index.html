@@ -498,7 +498,7 @@ en:{
   'n.mono':'Dull, only one topping','q.mono':'A bit boring.',
   'q.many':'It had everything and tasted of nothing.',
   'n.uneven':'Unevenly spread','q.uneven':'Half the slice was empty.',
-  'n.grated':'Grated toppings spread the flavour',
+  'n.grated':'Grated toppings spread the flavour','n.dfit':'The dough ({x}) suits these toppings','n.dmis':'The dough ({x}) doesn\'t suit these toppings','q.dmis':'The base didn\'t go with it.','n.sfit':'The sauce ({x}) goes well with these toppings','n.smis':'The sauce ({x}) clashes with these toppings','q.smis':'That sauce was all wrong for it.',
   'n.combo':'Combo: {x}','n.clash':'Clash: {x}',
   'k.canvas':'Pizza being made','k.hint':'Pick a topping, choose whole or chopped, then tap or drag over the pizza',
   'k.zoom':'Zoom','k.unzoom':'Exit zoom','k.undo':'Undo','k.clear':'Clear',
@@ -585,7 +585,7 @@ pt:{
   'n.mono':'Monótona, só um ingrediente','q.mono':'Um bocado aborrecida.',
   'q.many':'Tinha de tudo e não sabia a nada.',
   'n.uneven':'Mal distribuída','q.uneven':'Metade da fatia estava vazia.',
-  'n.grated':'O ralado espalha o sabor',
+  'n.grated':'O ralado espalha o sabor','n.dfit':'A massa ({x}) combina com estes ingredientes','n.dmis':'A massa ({x}) não combina com estes ingredientes','q.dmis':'A massa não tinha nada a ver.','n.sfit':'O molho ({x}) vai bem com estes ingredientes','n.smis':'O molho ({x}) choca com estes ingredientes','q.smis':'Aquele molho não tinha nada a ver.',
   'n.combo':'Combo: {x}','n.clash':'Choque: {x}',
   'k.canvas':'Pizza em preparação','k.hint':'Escolhe um ingrediente, inteiro ou picado, e toca ou arrasta sobre a pizza',
   'k.zoom':'Zoom','k.unzoom':'Sair do zoom','k.undo':'Desfazer','k.clear':'Limpar',
@@ -1075,7 +1075,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1h';
+const VERSION='0.1i';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -1100,6 +1100,37 @@ function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&s.v
   return null}
 
 /* ================= PIZZA ANALYSIS ================= */
+/* How well the dough and the sauce suit the toppings (FIT): each has a small base (FIT_BASE) and points by what is on
+   the pizza: for each tag (ING[].t, plus 'rapida' for fast-food toppings) or topping id, its weight times that topping's
+   share of the pizza's portions, times FIT_K, within ±FIT_MAX. So no dough or sauce wins on every pizza: truffle
+   lifts a mushroom and cheese pizza and sinks a Nutella one. 'heavy'/'light' (doughs) weigh how full the pizza is. */
+const FIT_BASE=2,FIT_K=1.4,FIT_MAX=7;
+const FAST=new Set(['frankfurt','kebab','batata_palha','carne_picada','milho','maionese']);
+const FIT={
+  dough:{
+    fina:{vegetal:3,peixe:3,gourmet:2,doce:3,light:4,heavy:-5,rapida:-1},
+    napo:{classico:6,queijo:2,vegetal:2,doce:-3,rapida:-2},
+    alta:{carne:4,queijo:3,heavy:4,light:-4,gourmet:-2,rapida:2},
+    integral:{vegetal:6,peixe:1,doce:-4,carne:-2,rapida:-4},
+    sem_gluten:{vegetal:2,peixe:1},
+    lenta:{gourmet:6,classico:4,portugues:1,doce:-5,rapida:-5},
+    recheado:{carne:3,queijo:4,rapida:2,heavy:2,doce:-3,gourmet:-3}},
+  sauce:{
+    tomate:{classico:5,vegetal:2,carne:2,picante:1,queijo:1,doce:-4},
+    natas:{carne:2,peixe:3,queijo:2,cogumelos:4,bacon:3,espinafres:2,doce:3,picante:-3,ananas:-7},
+    pesto:{vegetal:4,classico:2,queijo:2,peixe:1,tomate_cherry:3,doce:-5,carne:-2,rapida:-3},
+    barbecue:{carne:6,cebola:2,cebola_roxa:2,ananas:5,doce:-3,rapida:2,peixe:-6,gourmet:-3},
+    arrabbiata:{picante:6,carne:2,classico:2,peixe:1,doce:-5},
+    azeite_alho:{peixe:5,vegetal:3,portugues:3,gourmet:1,doce:-5,rapida:-2},
+    trufa:{gourmet:6,queijo:2,cogumelos:8,ovo:5,carne:1,doce:-8,peixe:-9,picante:-3,rapida:-5},
+    pimentos:{vegetal:4,carne:2,picante:2,doce:-4}}};
+function fitOf(table,cnt,n){   // points for a dough or sauce, from the pizza's toppings (cnt: portions by id, n: all portions)
+  if(!table||!n)return 0;let f=0;
+  for(const id in cnt){const sh=cnt[id]/n,tg=[...ING[id].t,...(FAST.has(id)?['rapida']:[])];
+    let w=table[id]||0;for(const t of tg)w+=table[t]||0;f+=w*sh}
+  if(table.heavy&&n>60)f+=table.heavy*Math.min(1,(n-60)/40);
+  if(table.light&&n<30)f+=table.light*Math.min(1,(30-n)/16);
+  return clamp(f*FIT_K,-FIT_MAX,FIT_MAX)}
 function analyze(p){
   // portion(): grated/chopped = 0.7 of a portion (and of the cost); a grated-cheese handful = 1.5, it covers much more.
   const cnt={};let n=0,cost0=0;for(const x of p.pieces){cnt[x.i]=(cnt[x.i]||0)+1;const w=portion(x);n+=w;cost0+=ingC(x.i)*w}
@@ -1107,8 +1138,13 @@ function analyze(p){
   const ids=Object.keys(cnt),d=ids.length,grated=p.pieces.filter(x=>x.g).length;
   const D=DOUGHS[p.dough],S=SAUCES[p.sauce],notes=[];
   const note=(type,k)=>notes.push([type,t('n.'+k),I18N.en['q.'+k]?t('q.'+k):undefined]);
-  let q=45+{fina:3,napo:5,alta:2,integral:3,sem_gluten:1,lenta:7,recheado:3}[p.dough];
-  if(p.sauce==='sem'){q-=12;note('bad','dry')}else q+={tomate:5,natas:2,pesto:4,barbecue:3,arrabbiata:5,azeite_alho:3,trufa:6,pimentos:4}[p.sauce];
+  // the dough and the sauce: a small base each, then how well they suit these toppings (FIT, fitOf())
+  const pc={};for(const x of p.pieces)pc[x.i]=(pc[x.i]||0)+portion(x);
+  const fd=Math.round(fitOf(FIT.dough[p.dough],pc,n)),fs=p.sauce==='sem'?0:Math.round(fitOf(FIT.sauce[p.sauce],pc,n));
+  let q=45+FIT_BASE+fd;
+  if(p.sauce==='sem'){q-=12;note('bad','dry')}else q+=FIT_BASE+fs;
+  if(n>=6){if(fd>=4)notes.push(['good',t('n.dfit',{x:D.n})]);else if(fd<=-3)notes.push(['bad',t('n.dmis',{x:D.n}),t('q.dmis')]);
+    if(fs>=4)notes.push(['good',t('n.sfit',{x:S.n})]);else if(fs<=-3)notes.push(['bad',t('n.smis',{x:S.n}),t('q.smis')])}
   if(n<6){q-=25;note('bad','empty')}
   else if(n<14){q-=(14-n)*1.5;note('bad','few')}
   else if(n>150){q-=(n-150)*.8;note('bad','heavy')}   // demo: generous before it counts as overloaded
