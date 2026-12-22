@@ -1,0 +1,324 @@
+[
+ {
+  "id": "rider",
+  "file": "sprites/rider.png",
+  "cell": [
+   43,
+   57
+  ],
+  "anchor": [
+   23,
+   35
+  ],
+  "frames": 6,
+  "what": "leaning left, left + arm out, straight, straight + arm out, right, right + arm out"
+ },
+ {
+  "id": "fall",
+  "file": "sprites/fall.png",
+  "cell": [
+   47,
+   45
+  ],
+  "anchor": [
+   24,
+   22
+  ],
+  "frames": 1,
+  "what": "the fall: scooter, box and rider on the ground"
+ },
+ {
+  "id": "pizza-box",
+  "file": "sprites/pizza-box.png",
+  "cell": [
+   25,
+   29
+  ],
+  "anchor": [
+   12,
+   15
+  ],
+  "frames": 2,
+  "what": "the thrown box, two turns"
+ },
+ {
+  "id": "car-away",
+  "file": "sprites/car-away.png",
+  "cell": [
+   60,
+   82
+  ],
+  "anchor": [
+   29,
+   45
+  ],
+  "frames": 5,
+  "what": "driving away from us (we see the back), five colours"
+ },
+ {
+  "id": "car-coming",
+  "file": "sprites/car-coming.png",
+  "cell": [
+   60,
+   82
+  ],
+  "anchor": [
+   29,
+   45
+  ],
+  "frames": 5,
+  "what": "coming towards us (we see the front), five colours"
+ },
+ {
+  "id": "dog",
+  "file": "sprites/dog.png",
+  "cell": [
+   32,
+   34
+  ],
+  "anchor": [
+   14,
+   22
+  ],
+  "frames": 2,
+  "what": "running to the right across the street, two strides"
+ },
+ {
+  "id": "granny",
+  "file": "sprites/granny.png",
+  "cell": [
+   27,
+   47
+  ],
+  "anchor": [
+   12,
+   36
+  ],
+  "frames": 2,
+  "what": "crossing the street, two strides"
+ },
+ {
+  "id": "man",
+  "file": "sprites/man.png",
+  "cell": [
+   25,
+   43
+  ],
+  "anchor": [
+   12,
+   32
+  ],
+  "frames": 2,
+  "what": "crossing the street, two strides"
+ },
+ {
+  "id": "skater",
+  "file": "sprites/skater.png",
+  "cell": [
+   25,
+   49
+  ],
+  "anchor": [
+   12,
+   35
+  ],
+  "frames": 2,
+  "what": "coming towards us on a skateboard, two poses"
+ },
+ {
+  "id": "customer-a",
+  "file": "sprites/customer-a.png",
+  "cell": [
+   24,
+   44
+  ],
+  "anchor": [
+   11,
+   33
+  ],
+  "frames": 2,
+  "what": "waiting at the door, waving, two poses"
+ },
+ {
+  "id": "customer-b",
+  "file": "sprites/customer-b.png",
+  "cell": [
+   24,
+   44
+  ],
+  "anchor": [
+   11,
+   33
+  ],
+  "frames": 2,
+  "what": "waiting at the door, waving, two poses"
+ },
+ {
+  "id": "customer-c",
+  "file": "sprites/customer-c.png",
+  "cell": [
+   24,
+   44
+  ],
+  "anchor": [
+   11,
+   33
+  ],
+  "frames": 2,
+  "what": "waiting at the door, waving, two poses"
+ },
+ {
+  "id": "bin",
+  "file": "sprites/bin.png",
+  "cell": [
+   29,
+   43
+  ],
+  "anchor": [
+   14,
+   29
+  ],
+  "frames": 1,
+  "what": "on the pavement"
+ },
+ {
+  "id": "cone",
+  "file": "sprites/cone.png",
+  "cell": [
+   24,
+   29
+  ],
+  "anchor": [
+   11,
+   17
+  ],
+  "frames": 1,
+  "what": "roadworks"
+ },
+ {
+  "id": "barrier",
+  "file": "sprites/barrier.png",
+  "cell": [
+   44,
+   40
+  ],
+  "anchor": [
+   21,
+   24
+  ],
+  "frames": 1,
+  "what": "roadworks"
+ },
+ {
+  "id": "ramp",
+  "file": "sprites/ramp.png",
+  "cell": [
+   51,
+   57
+  ],
+  "anchor": [
+   24,
+   32
+  ],
+  "frames": 1,
+  "what": "the rider jumps from it"
+ },
+ {
+  "id": "flame",
+  "file": "sprites/flame.png",
+  "cell": [
+   21,
+   36
+  ],
+  "anchor": [
+   10,
+   26
+  ],
+  "frames": 2,
+  "what": "pick-up: keeps the pizzas hot, two flickers"
+ },
+ {
+  "id": "tree",
+  "file": "sprites/tree.png",
+  "cell": [
+   51,
+   84
+  ],
+  "anchor": [
+   21,
+   61
+  ],
+  "frames": 3,
+  "what": "three kinds"
+ },
+ {
+  "id": "lamp",
+  "file": "sprites/lamp.png",
+  "cell": [
+   20,
+   62
+  ],
+  "anchor": [
+   9,
+   53
+  ],
+  "frames": 1,
+  "what": "street lamp"
+ },
+ {
+  "id": "bench",
+  "file": "sprites/bench.png",
+  "cell": [
+   27,
+   41
+  ],
+  "anchor": [
+   12,
+   24
+  ],
+  "frames": 1,
+  "what": "by the river"
+ },
+ {
+  "id": "garden-front",
+  "file": "sprites/garden-front.png",
+  "cell": [
+   37,
+   65
+  ],
+  "anchor": [
+   18,
+   37
+  ],
+  "frames": 3,
+  "what": "picket fence, hedge, low wall: 40 long, one on each side of the path"
+ },
+ {
+  "id": "house",
+  "file": "sprites/house.png",
+  "cell": [
+   131,
+   212
+  ],
+  "anchor": [
+   90,
+   152
+  ],
+  "frames": 6,
+  "what": "six houses, front to the street"
+ },
+ {
+  "id": "finish-arch",
+  "file": "sprites/finish-arch.png",
+  "cell": [
+   126,
+   135
+  ],
+  "anchor": [
+   61,
+   98
+  ],
+  "frames": 1,
+  "what": "the end of the street, over the road"
+ }
+]
