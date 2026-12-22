@@ -1,6 +1,7 @@
 /* Pizza Magna: the delivery run, a minigame after the 16-bit paper round games. A scooter rides up a street seen at an
    angle; throw the pizzas at the doors of the customers who ordered, dodge what is in the way and finish before the
-   pizzas go cold. No files and no libraries: everything is drawn in code from fixed seeds.
+   pizzas go cold. No libraries: everything is drawn in code from fixed seeds, and the rider, the people and the dog are
+   then replaced by the hand-made sheets of assets/delivery/ (`SHEETS`) as each one loads.
 
    World: u across the street (+ to the right), v along it (+ ahead), z up. On the screen: x = u + v/2, y = u/2 - v - z.
    The ground is one texture for the whole street (`paintGround()`), read pixel by pixel; everything standing is a small
@@ -93,6 +94,16 @@ const DELIVERY=(()=>{
     A.arch=model(M=>{for(const u of [-52,52]){M.shadow(u-3,-3,u+6,3);M.box(u-2.5,-2.5,0,u+2.5,2.5,62,0xc4352a)}
       M.box(-55,-2,48,55,2,64,0xfff3d6,{south:(u,z)=>((u+60)/8|0)%2^((z-48)/8|0)%2?0x2a1407:0xfff6e0})});
     return ART=A}
+  /* The hand-made sheets (dev/pilots/delivery-01): frames side by side, [cell w, h, anchor x, y, frames]. Each takes the
+     place of the art drawn in code once it has decoded and has the right size; one that fails keeps the code's art and
+     is tried again the next time the run opens. */
+  const SHEETS={rider:[43,57,23,35,6],fall:[47,45,24,22,1],dog:[32,34,14,22,2],granny:[27,47,12,36,2],man:[25,43,12,32,2],skater:[25,49,12,35,2],'customer-a':[24,44,11,33,2],'customer-b':[24,44,11,33,2],'customer-c':[24,44,11,33,2]};
+  const sheetOn={};
+  function loadSheets(){const A=art(),slot={rider:A.rider.flat(),fall:[A.fall],'customer-a':A.cust[0],'customer-b':A.cust[1],'customer-c':A.cust[2]};
+    for(const id in SHEETS){if(sheetOn[id])continue;sheetOn[id]='loading';const [w,h,ax,ay,n]=SHEETS[id],im=new Image();im.src='assets/delivery/'+id+'.png';
+      im.decode().then(()=>{if(im.naturalWidth!==w*n||im.naturalHeight!==h)throw 0;
+        const fr=(slot[id]||A[id]).map((s,i)=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,-i*w,0);return [s,{cv,ax,ay}]});
+        for(const [s,o] of fr)Object.assign(s,o);sheetOn[id]='ok'}).catch(()=>{delete sheetOn[id]})}}
   /* a house seen from the street: 100 along the street, its front on the right side of the model (u=0), 56 deep */
   function house(k){
     const wall=[0xf0d9a4,0xe59a72,0xf4efe2,0x9cc3cf,0xd98f8a,0xc9d39a][k],shut=[0x3b6e4a,0x2f5a8a,0x2f6fb0,0xb5402e,0x4a3a2a,0x7a3a5a][k],hi=[46,60,60,46,60,46][k],flat=k===2||k===4,door=[0x7e1d14,0x2a4a7a,0x1f4f9c,0x7a4520,0x2e6a4a,0x8a2a20][k];
@@ -307,7 +318,7 @@ const DELIVERY=(()=>{
     root.innerHTML=`<style>${CSS}</style><div class="dl-hud"><b class="dl-t"></b><div class="dl-heat" title="${esc(T('heat'))}"><i></i></div><span>${IC.house}<b class="dl-n"></b></span><span>${IC.box}<b class="dl-b"></b></span><span class="dl-l"></span><button class="dl-x" data-d="pause" aria-label="${esc(T('pause'))}">II</button></div><div class="dl-prog"><i></i></div>
       <div class="dl-stage"><canvas></canvas><div class="dl-card" hidden></div></div>
       <div class="dl-pad"><div><button data-k="left" aria-label="${esc(T('left'))}">◀</button><button data-k="right" aria-label="${esc(T('right'))}">▶</button></div><div class="dl-col"><button data-k="up" aria-label="${esc(T('fast'))}">▲</button><button data-k="down" aria-label="${esc(T('slow'))}">▼</button></div><div><button class="go" data-k="throw">${esc(T('throw'))}</button></div></div>`;
-    document.body.appendChild(root);cv=$('canvas');fit();
+    document.body.appendChild(root);cv=$('canvas');fit();loadSheets();
     root.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;e.stopPropagation();const d=b.dataset.d;if(d==='go'||d==='resume')start();else if(d==='pause')pause();else if(d==='again')intro();else if(d==='quit')close()});
     for(const b of root.querySelectorAll('[data-k]')){const k=b.dataset.k,off=()=>{b.classList.remove('hit');if(k!=='throw')key[k]=false};
       b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('hit');if(k==='throw')throwBox();else key[k]=true;try{b.setPointerCapture(e.pointerId)}catch(_){}});for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,off);b.addEventListener('contextmenu',e=>e.preventDefault())}
@@ -315,4 +326,4 @@ const DELIVERY=(()=>{
     intro();last=performance.now();raf=requestAnimationFrame(loop)}
   function close(){if(!root)return;cancelAnimationFrame(raf);window.removeEventListener('keydown',onKey,true);window.removeEventListener('keyup',onKey,true);window.removeEventListener('resize',fit);document.removeEventListener('visibilitychange',onHide);
     root.remove();root=null;g=null;opt.onClose&&opt.onClose()}
-  return {open,close,art,key,LEN,MAX_LV,run:()=>g,throwBox,tick:step}})();   // run(), tick(): for the tests
+  return {open,close,art,sheetOn,key,LEN,MAX_LV,run:()=>g,throwBox,tick:step}})();   // run(), tick(): for the tests
