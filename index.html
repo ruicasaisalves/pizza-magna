@@ -1082,7 +1082,7 @@ let EMBED=false;try{EMBED=window.top!==window}catch(e){EMBED=true}   // in an if
 document.documentElement.classList.toggle('embed',EMBED);
 const MINI_PANTRY=PHONE;   // phones get the picture-only pantry
 // game version, shown in Options and written into the save (for bug reports); one step per merged PR: 0.01a..0.01g, then 0.02a
-const VERSION='0.1l';
+const VERSION='0.1m';
 const SAVE_KEY=SANDBOX?'massa-mestra-sandbox-v1':'massa-mestra-v1';
 /* Compact pieces: 5 bytes each (ingredient index, x, y, random turn, flags) as base64url, with the ingredient ids
    alongside: "id1,id2|AAEC...". Used by saves, recipe links and .pizza files. Old saves with plain arrays still load. */
@@ -2737,9 +2737,9 @@ function bankHTML(){const owe=state.loan||0,room=Math.max(0,bankLimit()-owe);
     <button class="btn sm" data-act="repay" data-v="500" ${owe>0&&state.money>=Math.min(500,owe)?'':'disabled'}>${t('bank.repay',{x:eur(Math.min(500,owe)||500).replace('.00','')})}</button><button class="btn sm ghost" data-act="repay" data-v="all" ${owe>0&&state.money>=owe?'':'disabled'}>${t('bank.all')}</button></div></div>`}
 // the contest happens on the main square: a button on the City screen, marked when it is today or tomorrow
 function contestBtn(){const left=nextContestDay()-state.day;return `<button class="btn ${left<=1?'primary':''}" data-tab-go="concurso">${t('nav.concurso')}${left===0?' · '+t('ct.today'):left===1?' · '+t('ct.tomorrow'):''}</button>`}
-/* The delivery run (delivery.js), only on DEV for now: its tips count once a day, after that it is practice; a good run
+/* The delivery run (delivery.js), for everyone since 0.1m: its tips count once a day, after that it is practice; a good run
    opens the next, busier street (state.delivLv, 1-5; state.delivDay: the last day it paid) */
-const deliveryBtn=()=>DEV?`<button class="btn" data-act="delivery">${t('dl.go')}</button>`:'';
+const deliveryBtn=()=>`<button class="btn" data-act="delivery">${t('dl.go')}</button>`;
 const DL_SFX={ok:'good',miss:'meh',throw:'put',crash:'bad',hot:'coin',jump:'coin',land:'meh',slip:'meh',win:'win',lose:'lose'};
 function openDelivery(){track('delivery');DELIVERY.open({t,level:state.delivLv||1,paid:state.delivDay!==state.day,seed:state.day,sfx:k=>SFX.play(DL_SFX[k]),
   onEnd:r=>{if(state.delivDay!==state.day){state.money=r2(state.money+r.pay);state.delivDay=state.day}if(r.up)state.delivLv=Math.min(DELIVERY.MAX_LV,(state.delivLv||1)+1);save()},
