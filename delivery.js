@@ -164,7 +164,7 @@ const DELIVERY=(()=>{
     houses.forEach(h=>{decor.push({s:'tree',i:r()*3|0,u:HOUSE-14-r()*12,v:h.v+PITCH/2});if(r()<.5)decor.push({s:'tree',i:r()*3|0,u:HOUSE-90,v:h.v+20-r()*40})});
     for(let v=60;v<LEN;v+=150){decor.push({s:'tree',i:r()*3|0,u:134,v:v+r()*30});decor.push({s:'lamp',u:WALK_R-3,v:v+75});if(r()<.5)decor.push({s:'bench',u:124,v:v+50+r()*40})}
     // what is in the way: a new thing every so often, closer together on the higher levels, never two of a kind in a row
-    const gap=[215,175,145,120,100][level-1],end=LEN-190;let last='';
+    const gap=[215,175,145,138,126][level-1],end=LEN-190;let last='';
     const kinds=[['parked',3],['oncoming',3],['slow',2],['bin',3],['cones',2],['hole',2],['dog',2+level*.4],['oil',1.5],['skater',level>1?2:.6],['ramp',1.6],['flame',1.4]];
     for(let v=START+150;v<end;v+=gap*(.8+r()*.4)){let k;do{let q=r()*kinds.reduce((a,x)=>a+x[1],0);k=kinds.find(x=>(q-=x[1])<=0)[0]}while(k===last);last=k;
       const inCross=((v-START)%(BLOCK*PITCH+CROSS))>BLOCK*PITCH-26,c=r()*5|0;
@@ -181,7 +181,7 @@ const DELIVERY=(()=>{
       else if(k==='dog'){const h=houses.reduce((a,b)=>Math.abs(b.v-v)<Math.abs(a.v-v)?b:a);ents.push({k:'dog',s:'dog',u:-34,v:h.v+3,hw:6,hl:3,h:9,wake:120+r()*30,anim:9,run:34+level*6})}}
     // the pavements have their own things in the way (from their own seed, so the road keeps its layout), or riding
     // along them would be the easy way: against one edge or the other, so there is always a way past but never in a straight line
-    const q=rng(seed*6007+level*211+7),STEP=[150,130,114,102,92][level-1];
+    const q=rng(seed*6007+level*211+7),STEP=[150,130,114,116,108][level-1];
     for(const [lo,hi,k] of [[-18,-7,1],[91,102,1.15]]){let side=q()<.5,was='';
       for(let v=START+60;v<end;v+=STEP*k*(.8+q()*.4)){const x=((v-START)%(BLOCK*PITCH+CROSS));if(x>BLOCK*PITCH-14)continue;   // not on the side streets
         if(ents.some(e=>Math.abs(e.v-v)<42&&(e.k==='bin'||e.k==='flame')&&Math.abs(e.u-lo-7)<16))continue;
