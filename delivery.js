@@ -69,6 +69,9 @@ const DELIVERY=(()=>{
       const g=0x9fd3e6;M.box(-9.5,on?-9:-17,11,9.5,on?17:9,18.5,c,{south:(u,z)=>Math.abs(u)<8&&z<17.5&&z>12?g:c,east:(v,z)=>{const m=on?4:-4;return z>12&&z<17.5&&Math.abs(v-m)>1&&Math.abs(v-m)<11?g:c}})});
     const CC=[0x3f7fbf,0xe0b53a,0x4f9a57,0xece6da,0x8a5aa8];A.carS=CC.map(c=>car(c,0));A.carO=CC.map(c=>car(c,1));
     A.bin=model(M=>{M.shadow(-5,-5,7,5);M.box(-5,-5,0,5,5,13,(a,b)=>0x4c7a4a);M.box(-6,-6,13,6,6,15.5,0x3b613a);M.box(-1,-1,15,3,3,18,0xe8dcc0)});
+    A.cactus=model(M=>{M.shadow(-5,-5,7,5);for(let z=0;z<7;z+=.5){const r=3.6+z*.22;M.ball(0,0,z,r,r,.6,0xb5562e)}M.ball(0,0,7.5,5.6,5.6,1.1,0xd0703e);
+      const c=(x,y,z)=>(Math.atan2(y,x)*3.2+30|0)%2?0x3f8a4a:0x57a85a;M.ball(0,0,17,4,4,11,c);M.ball(6,0,16,2.4,2.4,2.4,c);M.ball(6.6,0,20,2.2,2.2,4.5,c);M.ball(-5.6,0,13,2.2,2.2,2.2,c);M.ball(-6.2,0,16.5,2,2,4,c);M.ball(.5,-1,28,2,2,1.6,0xf07aa0)});
+    A.hydrant=model(M=>{M.shadow(-4,-4,6,4);M.box(-4,-4,0,4,4,2,0x9a2a20);for(let z=2;z<11;z+=.5)M.ball(0,0,z,3,3,.6,0xd2372a);M.ball(0,0,11,3.8,3.8,2.6,0xe04a38);M.box(-1,-1,13,1,1,15,0xffd34a);M.box(-1.4,-4.6,6,1.4,-2.5,9,0xffd34a);M.box(2.5,-1.4,6,4.8,1.4,9,0xffd34a)});
     A.cone=model(M=>{M.shadow(-4,-4,6,4);M.box(-4,-4,0,4,4,1.5,0xd9571e);for(let z=1.5;z<12;z+=.5){const r=3.2*(1-z/13);M.box(-r,-r,z,r,r,z+.5,z>5&&z<8?0xffffff:0xf26a1f)}});
     A.barrier=model(M=>{M.shadow(-15,-3,16,3);for(const u of [-12,11])M.box(u,-1,0,u+2,1,12,0x6c5233);M.box(-15,-1.5,6,15,-.5,12,0xffffff,{south:(u,z)=>((u+z+60)/5|0)%2?0xd2372a:0xfff6e0})});
     A.ramp=model(M=>{M.shadow(-14,-10,16,12);for(let v=-12;v<=12;v+=.5){const z=(v+12)/24*9;for(let u=-13;u<=13;u+=.5)M.put(u,v,z,Math.abs(u)>11?0xf4c63a:((v+12)/4|0)%2?0xb97a3c:0xa5682f);for(let q=0;q<z;q+=.5)M.put(13,v,q,0x74441c)}});
@@ -127,7 +130,7 @@ const DELIVERY=(()=>{
 
   /* ---- the street: ground texture and what stands on it ---- */
   const PAL=[];const C=(...cs)=>cs.map(c=>PAL.push(abgr(c))-1);
-  const G=C(0x6fa544,0x659b3e,0x7bb04c),WK=C(0xcdbfa6,0xc3b498,0xa99a80),RD=C(0x5c5a63,0x57555e,0x64626b),[LINE,KERB,KERB2,WA,WA2,WA3,STONE,STONE2,CHK,CHK2,OIL,OIL2,HOLE,HOLE2,DIRT]=C(0xf1ead6,0xe6dcc6,0x8f8471,0x3f86b5,0x4a93c1,0x7fbad8,0xd9c9a4,0xc4b28a,0xfff6e0,0x2a1407,0x2b2733,0x4a4560,0x1c1412,0x3a2a22,0x8a6a48);
+  const G=C(0x6fa544,0x659b3e,0x7bb04c),WK=C(0xcdbfa6,0xc3b498,0xa99a80),RD=C(0x5c5a63,0x57555e,0x64626b),[IRON,IRON2,LINE,KERB,KERB2,WA,WA2,WA3,STONE,STONE2,CHK,CHK2,OIL,OIL2,HOLE,HOLE2,DIRT]=C(0x8b8f98,0x6c707a,0xf1ead6,0xe6dcc6,0x8f8471,0x3f86b5,0x4a93c1,0x7fbad8,0xd9c9a4,0xc4b28a,0xfff6e0,0x2a1407,0x2b2733,0x4a4560,0x1c1412,0x3a2a22,0x8a6a48);
   const FLOWER=C(0xe8504a,0xffd34a,0xf4efe2,0xc77ad0);
   const blockV=b=>START+b*(BLOCK*PITCH+CROSS),LEN=blockV(BLOCKS)+190;
   function paintGround(g,houses,ents){
@@ -146,7 +149,9 @@ const DELIVERY=(()=>{
     for(const h of houses){for(let u=HOUSE;u<WALK_L;u++)for(let v=-7;v<=7;v++)at(u,h.v+v,(u+(v>0?3:0))%7===0||v%7===0?STONE2:STONE);
       const f=rng(h.v);for(let i=0;i<16;i++){const u=HOUSE+6+f()*26,v=(f()<.5?-1:1)*(13+f()*34),c=FLOWER[i%4];at(u,h.v+v,c);at(u+1,h.v+v,c)}}
     for(const e of ents){if(e.k==='oil')for(let a=-15;a<=15;a++)for(let b=-15;b<=15;b++){const d=Math.hypot(a/13,b/14)+Math.sin(a*.6+b*.3)*.12;if(d<1)at(e.u+a,e.v+b,d<.55&&(a+b&3)===0?OIL2:OIL)}
-      if(e.k==='hole')for(let a=-12;a<=12;a++)for(let b=-12;b<=12;b++){const d=Math.hypot(a/10,b/10)+Math.sin(a*1.1)*.08+Math.cos(b*.9)*.08;if(d<1.12)at(e.u+a,e.v+b,d>.95?DIRT:b>3?HOLE2:HOLE)}}
+      if(e.k==='hole')for(let a=-12;a<=12;a++)for(let b=-12;b<=12;b++){const d=Math.hypot(a/10,b/10)+Math.sin(a*1.1)*.08+Math.cos(b*.9)*.08;if(d<1.12)at(e.u+a,e.v+b,d>.95?DIRT:b>3?HOLE2:HOLE)}
+      if(e.k==='manhole'){for(let a=-9;a<=9;a++)for(let b=-9;b<=9;b++){const d=Math.hypot(a,b);if(d<=9)at(e.u+a,e.v+b,d>7?IRON:b>3?HOLE2:HOLE)}   // open, with its iron lid pushed ahead of it
+        for(let a=-8;a<=8;a++)for(let b=-8;b<=8;b++){const d=Math.hypot(a,b);if(d<=8)at(e.u+a,e.v+16+b,d>6.6?HOLE2:(a+32)%4<2^(b+32)%4<2?IRON:IRON2)}}}
     const f=LEN-120;for(let u=ROAD_L;u<ROAD_R;u++)for(let v=0;v<16;v++)at(u,f+v,(u/8|0)%2^(v/8|0)%2?CHK:CHK2)}
 
   function street(level,seed){
@@ -174,6 +179,14 @@ const DELIVERY=(()=>{
       else if(k==='ramp'){const u=20+r()*46;ents.push({k:'ramp',s:'ramp',u,v,hw:13,hl:10,h:0});ents.push({k:'barrier',s:'barrier',u:u-1,v:v+38,hw:15,hl:2,h:11})}
       else if(k==='flame')ents.push({k:'flame',s:'flame',u:-6+r()*90,v,hw:6,hl:6,h:14,anim:6});
       else if(k==='dog'){const h=houses.reduce((a,b)=>Math.abs(b.v-v)<Math.abs(a.v-v)?b:a);ents.push({k:'dog',s:'dog',u:-34,v:h.v+3,hw:6,hl:3,h:9,wake:120+r()*30,anim:9,run:34+level*6})}}
+    // the pavements have their own things in the way (from their own seed, so the road keeps its layout), or riding
+    // along them would be the easy way: against one edge or the other, so there is always a way past but never in a straight line
+    const q=rng(seed*6007+level*211+7),STEP=[150,130,114,102,92][level-1];
+    for(const [lo,hi,k] of [[-18,-7,1],[91,102,1.15]]){let side=q()<.5,was='';
+      for(let v=START+60;v<end;v+=STEP*k*(.8+q()*.4)){const x=((v-START)%(BLOCK*PITCH+CROSS));if(x>BLOCK*PITCH-14)continue;   // not on the side streets
+        if(ents.some(e=>Math.abs(e.v-v)<42&&(e.k==='bin'||e.k==='flame')&&Math.abs(e.u-lo-7)<16))continue;
+        let s;do s=['manhole','cactus','bin','hydrant'][q()*4|0];while(s===was);was=s;side=q()<.75?!side:side;
+        const u=Math.round((side?hi:lo)+q()*4);ents.push(s==='manhole'?{k:s,flat:1,u,v,hw:7,hl:6,h:1}:{k:s,s,u,v,hw:5,hl:5,h:s==='cactus'?24:14})}}
     // people on the zebra crossings
     for(let b=1;b<=BLOCKS-1;b++)for(const d of [-CROSS+5,-5])if(r()<.2+level*.12){const g=r()<.5;ents.push({k:'walker',s:g?'granny':'man',u:r()*80,v:blockV(b)+d,vu:(r()<.5?-1:1)*(12+level*2+r()*6),hw:4,hl:3,h:22,anim:4})}
     return {houses,ents,decor}}
@@ -208,6 +221,7 @@ const DELIVERY=(()=>{
     // things that move: cars and skaters when the rider gets near, dogs out of the gate, people to and fro
     for(const e of g.ents){if(e.gone)continue;const near=e.v-g.v;
       if(e.wake&&!e.awake&&near<e.wake)e.awake=true;if(e.vv&&(!e.wake||e.awake))e.v+=e.vv*dt;
+      if(e.k==='skater'&&e.awake){const o=g.ents.find(o=>!o.gone&&/bin|cactus|hydrant|manhole/.test(o.k)&&o.v<e.v&&e.v-o.v<46&&Math.abs(o.u-e.u)<12);if(o)e.u+=(o.u<-11?1:-1)*46*dt}   // round what stands on the pavement
       if(e.k==='walker'){e.u+=e.vu*dt;if(e.u<-4||e.u>92){e.vu=-e.vu;e.u=clamp(e.u,-4,92)}}
       if(e.k==='dog'&&e.awake&&!e.fed&&e.u<120){if(near>-40&&!e.bark){e.bark=1;pop(e.v,e.u,20,T('woof'),'#fff6e0')}e.u+=e.run*dt;if(near<60&&near>-10)e.v+=clamp(g.v+6-e.v,-1,1)*18*dt}
       if(near<-140)e.gone=true;
