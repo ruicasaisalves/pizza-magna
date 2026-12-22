@@ -231,7 +231,7 @@ const DELIVERY=(()=>{
     if(g.z||g.vz){g.z+=g.vz*dt;g.vz-=150*dt;if(g.z<=0){g.z=0;g.vz=0;sfx('land')}}
     for(const e of g.ents){if(e.gone||Math.abs(e.u-g.u)>e.hw+2||Math.abs(e.v-g.v)>e.hl+6)continue;
       if(e.k==='flame'){e.gone=true;g.time+=4;pop(e.v,e.u,24,T('hot'),'#ffb04a');sparks(e.u,e.v,12,10,[0xff8a2a,0xffe066]);sfx('hot');continue}
-      if(e.k==='ramp'){if(!g.z&&!g.vz&&g.v<e.v+2){g.vz=62;g.z=.1;g.sp=Math.max(g.sp,V_RUN);g.extra+=1;pop(e.v+20,e.u,40,T('jump')+' +$1','#ffe066');sfx('jump')}continue}
+      if(e.k==='ramp'){if(!g.z&&!g.vz&&g.v<e.v+2){g.vz=75;g.z=.1;g.sp=Math.max(g.sp,V_RUN);g.extra+=1;pop(e.v+20,e.u,40,T('jump')+' +$1','#ffe066');sfx('jump')}continue}
       if(g.z>e.h||g.safe>0||e.fed)continue;
       if(e.k==='oil'){if(!g.slip){g.slip=.9;sfx('slip');pop(g.v,g.u,32,T('oil'),'#c9b8ff')}continue}
       crash(e);break}
